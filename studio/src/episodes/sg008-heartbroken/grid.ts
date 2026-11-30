@@ -27,7 +27,7 @@ export const K = {
   crack: B(-23), // 0.62: the message lands, the chest light cracks
   names: B(-22.5),
   up12: B(-20), // 2.18: beep, speed up
-  motTrip: B(-17.5), // 3.48: Motivation goes down on the belt; he hits the floor on beat(−16) = 4.25
+  motTrip: B(-17.25), // 3.61: Motivation goes down on the belt; he slams into the plates on beat(−16) = 4.25
   cutTal: B(-15), // 4.77: Talent, scrolling while he runs
   talStep: B(-12.5), // 6.07: onto the side rails; off and walking away by beat(−10) = 7.37
   cutEgo: B(-9.5), // 7.63: Ego and his ring light

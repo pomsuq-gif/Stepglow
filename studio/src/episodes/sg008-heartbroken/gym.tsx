@@ -6,7 +6,7 @@ import {add, HB, mul, solve3} from '../sg003-same-bar/rig3';
 import {BeltSparks, BodyFire, Dust, Smoke} from './fx';
 import {K} from './grid';
 import {Bx, glowM, P, Porcelain, Seg, Spark, Sph, std} from './pbr';
-import {CORE, DECK, DISC_SPOT, K3, PHONE_REST, TX, type St} from './plan';
+import {CORE, DECK, DISC_SPOT, K3, motHit, PHONE_REST, PLATES_Z, TX, type St} from './plan';
 
 /* ───────────── canvas textures ───────────── */
 
@@ -202,7 +202,7 @@ const phoneScreen = (kind: 'msg' | 'ping' | 'feed' | 'rec') =>
 const BELT_L = 1.62;
 const BELT_W = 0.56;
 
-const Treadmill: React.FC<{x: number; belt: number; board: string; color: string; hot: number; burnt?: number}> = ({x, belt, board, color, hot, burnt = 0}) => {
+const Treadmill: React.FC<{x: number; belt: number; board: string; color: string; hot: number; burnt?: number; blow?: number}> = ({x, belt, board, color, hot, burnt = 0, blow = -1}) => {
   const frame = std('#22252c', 0.45, 0.3);
   const alu = std('#9ca3b0', 0.32, 0.85);
   const dark = std('#0e1014', 0.35, 0.2);
@@ -245,30 +245,46 @@ const Treadmill: React.FC<{x: number; belt: number; board: string; color: string
       {/* uprights, handrails */}
       {[-1, 1].map((s) => (
         <React.Fragment key={s}>
-          <Seg a={[s * 0.38, 0.28, 0.98]} b={[s * 0.35, 1.0, 0.7]} r={0.03} m={frame} />
-          <Seg a={[s * 0.36, 0.97, 0.68]} b={[s * 0.38, 0.94, 0.24]} r={0.019} m={alu} />
-          <Seg a={[s * 0.38, 0.94, 0.24]} b={[s * 0.38, 0.84, 0.18]} r={0.019} m={alu} />
+          <Seg a={[s * 0.36, 0.28, 0.98]} b={[s * 0.3, 0.93, 0.7]} r={0.028} m={frame} />
+          <Seg a={[s * 0.31, 0.9, 0.68]} b={[s * 0.38, 0.88, 0.26]} r={0.018} m={alu} />
+          <Seg a={[s * 0.38, 0.88, 0.26]} b={[s * 0.38, 0.8, 0.2]} r={0.018} m={alu} />
         </React.Fragment>
       ))}
       {/* console with the speed board facing the room */}
-      <group position={[0, 1.07, 0.66]} rotation={[ry, 0, 0]}>
-        <Bx p={[0, 0, 0]} s={[0.72, 0.26, 0.08]} m={dark} />
-        <mesh position={[0, 0.0, 0.0405]} material={disp}>
-          <planeGeometry args={[0.52, 0.17]} />
+      <group position={consolePos(blow)} rotation={consoleRot(blow, ry)}>
+        <Bx p={[0, 0, 0]} s={[0.58, 0.21, 0.07]} m={dark} />
+        <mesh position={[0, 0.0, 0.0355]} material={disp}>
+          <planeGeometry args={[0.46, 0.145]} />
         </mesh>
-        <mesh position={[0, -0.118, 0.0405]} material={glowM(dispCol, 1.6)}>
-          <planeGeometry args={[0.64, 0.012]} />
+        <mesh position={[0, -0.093, 0.0355]} material={glowM(dispCol, 1.6)}>
+          <planeGeometry args={[0.52, 0.011]} />
         </mesh>
         {/* buttons on the top edge, toward the runner: + and the big MAX */}
-        <mesh position={[0.2, 0.132, -0.01]} material={std('#e8ecf4', 0.4)}>
+        <mesh position={[0.17, 0.11, -0.01]} material={std('#e8ecf4', 0.4)}>
           <cylinderGeometry args={[0.025, 0.025, 0.015, 16]} />
         </mesh>
-        <mesh position={[0.06, 0.135, -0.01]} material={glowM('#ff2a3a', hot > 0 ? 2.2 : 1.1)}>
+        <mesh position={[0.05, 0.113, -0.01]} material={glowM('#ff2a3a', hot > 0 ? 2.2 : 1.1)}>
           <cylinderGeometry args={[0.04, 0.04, 0.02, 20]} />
         </mesh>
       </group>
     </group>
   );
+};
+
+/** the console blown off (s = seconds since the blast): up and forward with a spin, lands and skids */
+const CON0: V3 = [0, 1.0, 0.66];
+const CON_V: V3 = [0.9, 3.6, 1.7];
+const conLand = (CON_V[1] + Math.sqrt(CON_V[1] * CON_V[1] + 2 * 9.8 * (CON0[1] - 0.06))) / 9.8;
+const consolePos = (s: number): V3 => {
+  if (s < 0) return CON0;
+  const u = Math.min(s, conLand);
+  const skid = s > conLand ? (1 - Math.exp(-(s - conLand) * 5)) / 5 : 0;
+  return [CON0[0] + CON_V[0] * u + 0.6 * skid, s < conLand ? CON0[1] + CON_V[1] * u - 4.9 * u * u : 0.06, CON0[2] + CON_V[2] * u + 1.0 * skid];
+};
+const consoleRot = (s: number, ry: number): [number, number, number] => {
+  if (s < 0) return [ry, 0, 0];
+  const u = Math.min(s, conLand);
+  return s < conLand ? [ry - 7 * u, 3 * u, 2 * u] : [-Math.PI / 2 - 0.1, 3 * conLand + 0.2, 0.15];
 };
 
 /* ───────────── room ───────────── */
@@ -318,7 +334,7 @@ const Room: React.FC<{morning: number}> = ({morning}) => {
         </mesh>
       ))}
       {/* side wall on the far left with a mirror strip */}
-      <mesh position={[-9.5, 2, -1]} rotation={[0, Math.PI / 2, 0]} material={wall}>
+      <mesh position={[-12, 2, -1]} rotation={[0, Math.PI / 2, 0]} material={wall}>
         <planeGeometry args={[18, 4.4]} />
       </mesh>
       {/* gym clutter in the dark on the right: a rack and a bench */}
@@ -372,9 +388,57 @@ const RingLight: React.FC<{t: number; knocked: number}> = ({t, knocked}) => {
   );
 };
 
+/* ───────────── the weight plates Motivation slams into ───────────── */
+
+const PLATE_N = 7;
+const Plates: React.FC<{t: number}> = ({t}) => {
+  const hitT = motHit();
+  const iron = std('#1c1e24', 0.45, 0.7);
+  const rim = std('#3a3e48', 0.35, 0.8);
+  const base: V3 = [TX(4) + 0.05, 0, PLATES_Z - 0.1];
+  return (
+    <>
+      {Array.from({length: PLATE_N}, (_, i) => {
+        const r = 0.24 - i * 0.012;
+        const h = 0.045;
+        let p: V3 = [base[0], h / 2 + i * h, base[2]];
+        let rot: V3 = [0, i * 0.4, 0];
+        const s = t - hitT - i * 0.015;
+        if (s > 0) {
+          // knocked back off the stack: outward and away from the impact, tumbling, then sliding to rest (the top one rolls away on its rim)
+          const a = (i / PLATE_N) * Math.PI * 1.4 - 0.7 + (R(i + 50) - 0.5) * 0.6;
+          const sp = 1.2 + 1.6 * R(i + 51) + 0.25 * i;
+          const fl = Math.min(s, 0.35 + 0.1 * R(i + 52));
+          const hy = Math.max(h / 2, p[1] + (0.8 + 0.6 * R(i + 53)) * fl - 4.9 * fl * fl);
+          const slide = (1 - Math.exp(-s * 2.2)) / 2.2;
+          p = [base[0] + Math.sin(a) * sp * slide, s < fl ? hy : h / 2, base[2] - Math.cos(a) * sp * slide];
+          rot = [Math.min(s * 9, Math.PI) * (R(i + 54) > 0.5 ? 1 : -1) * (i === PLATE_N - 1 ? 0.5 : 0), i * 0.4 + s * 6 * Math.exp(-s * 2), 0];
+          if (i === PLATE_N - 1) {
+            // rolls away on its rim
+            const roll = (1 - Math.exp(-s * 1.2)) / 1.2;
+            p = [base[0] + 1.6 * roll, r, base[2] - 0.5 * roll];
+            rot = [0, 0.3, -Math.PI / 2 + 0.0];
+            rot = [s * 2.5 * Math.exp(-s * 0.8) * 3, 0.3, Math.PI / 2];
+          }
+        }
+        return (
+          <group key={i} position={p} rotation={rot}>
+            <mesh material={iron} castShadow receiveShadow>
+              <cylinderGeometry args={[r, r, h, 28]} />
+            </mesh>
+            <mesh material={rim} position={[0, 0, 0]}>
+              <torusGeometry args={[r * 0.98, 0.012, 6, 28]} />
+            </mesh>
+          </group>
+        );
+      })}
+    </>
+  );
+};
+
 /* ───────────── props ───────────── */
 
-const Phone: React.FC<{p: V3; rot?: V3; kind: 'msg' | 'ping' | 'feed'; lit: number; cracked?: boolean}> = ({p, rot = [-0.9, 0, 0], kind, lit, cracked}) => {
+const Phone: React.FC<{p: V3; rot?: V3; q?: THREE.Quaternion; kind: 'msg' | 'ping' | 'feed'; lit: number; cracked?: boolean}> = ({p, rot = [-0.9, 0, 0], q, kind, lit, cracked}) => {
   const scr = useMemo(() => new THREE.MeshBasicMaterial({toneMapped: false}), []);
   useEffect(() => () => scr.dispose(), [scr]);
   const sm = phoneScreen(kind);
@@ -385,7 +449,7 @@ const Phone: React.FC<{p: V3; rot?: V3; kind: 'msg' | 'ping' | 'feed'; lit: numb
   }
   scr.color.setScalar(0.15 + 1.6 * lit);
   return (
-    <group position={p} rotation={rot}>
+    <group position={p} rotation={q ? undefined : rot} quaternion={q}>
       <mesh material={std('#0b0c10', 0.3, 0.5)} castShadow>
         <boxGeometry args={[0.078, 0.158, 0.011]} />
       </mesh>
@@ -403,11 +467,31 @@ const Phone: React.FC<{p: V3; rot?: V3; kind: 'msg' | 'ping' | 'feed'; lit: numb
   );
 };
 
-const Crown: React.FC<{p: V3; spin: number}> = ({p, spin}) => {
+/** the crown tumbles while it flies, rolls a little after it lands, then lies still */
+const crownSpin = (t: number) => {
+  const s = t - K.egoTrip;
+  if (s <= 0) return 0;
+  return s < 0.6 ? s * 9 : 5.4 + 2.2 * (1 - Math.exp(-(s - 0.6) * 4));
+};
+
+/** a phone in the hand: screen turned to the face, the hand on its lower edge (two hands: one at each side) */
+const HeldPhone: React.FC<{root: V3; ph: NonNullable<St['phone']>; kind: 'msg' | 'feed'}> = ({root, ph, kind}) => {
+  const p = add(root, mul(ph.p, K3));
+  if (!ph.face) return <Phone p={p} rot={ph.q?.[0] ?? [-1.0, 0, 0]} kind={kind} lit={ph.lit} />;
+  const f = add(root, mul(ph.face, K3));
+  const n = new THREE.Vector3(f[0] - p[0], f[1] - p[1], f[2] - p[2]).normalize();
+  const up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize();
+  const side = new THREE.Vector3().crossVectors(up, n).normalize();
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, n));
+  const off = ph.two ? up.clone().multiplyScalar(0.035).addScaledVector(n, 0.012) : up.clone().multiplyScalar(0.06).addScaledVector(n, 0.03);
+  return <Phone p={[p[0] + off.x, p[1] + off.y, p[2] + off.z]} q={q} kind={kind} lit={ph.lit} />;
+};
+
+const Crown: React.FC<{p: V3; spin: number; lie?: number}> = ({p, spin, lie = 0}) => {
   const gold = std('#ffc83a', 0.25, 1, {emissive: '#3a2600'});
   const R0 = HB.headR * 0.62 * K3;
   return (
-    <group position={p} rotation={[spin * 0.6, spin, spin * 0.3]}>
+    <group position={p} rotation={[spin * 0.6 + lie * 1.25, spin, spin * 0.3]}>
       {Array.from({length: 5}, (_, i) => {
         const a = (i / 5) * Math.PI * 2;
         const b = ((i + 1) / 5) * Math.PI * 2;
@@ -468,9 +552,10 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
       <Room morning={morning} />
       <Lights morning={morning} t={t} />
       {st.map((s, i) => (
-        <Treadmill key={i} x={TX(i)} belt={s.belt} board={i === 0 && morning ? '' : s.board} color={i === 0 && morning ? '#333333' : CORE[i]} hot={i === 0 && morning ? 0 : s.boardHot} burnt={i === 0 && morning ? 1 : 0} />
+        <Treadmill key={i} x={TX(i)} belt={s.belt} board={i === 0 && morning ? '' : s.board} color={i === 0 && morning ? '#333333' : CORE[i]} hot={i === 0 && morning ? 0 : s.boardHot} burnt={i === 0 && morning ? 1 : 0} blow={i === 0 ? (morning ? 9 : t - K.wave) : -1} />
       ))}
       {morning ? null : <RingLight t={t} knocked={0} />}
+      {morning ? null : <Plates t={t} />}
       {st.map((s, i) => {
         if (!s.on) return null;
         const j = solve3(s.rig);
@@ -479,23 +564,26 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
           <React.Fragment key={i}>
             <Porcelain j={j} root={root} k={K3} f={{core: s.core, energy: s.energy, crack: s.crack, spent: s.spent, crackColor: '#ff3a5a', spill: i < 3 ? 1 : 0}} id={`f${i}`} />
             {s.fire > 0 ? <BodyFire t={t} j={j} root={root} k={K3} amt={s.fire} lean={i === 0 && t > K.run ? 1 : 0} /> : null}
-            {s.phone ? <Phone p={add(root, mul(s.phone.p, K3))} rot={s.phone.q?.[0] ?? [-1.0, 0, 0]} kind={i === 0 ? 'msg' : 'feed'} lit={s.phone.lit} /> : null}
-            {s.crown ? <Crown p={add(root, mul(s.crown, K3))} spin={t > K.egoTrip ? (t - K.egoTrip) * 9 : 0} /> : null}
-            {s.towel ? <Towel j={j} root={root} /> : null}
+            {s.phone ? <HeldPhone root={root} ph={s.phone} kind={i === 0 ? 'msg' : 'feed'} /> : null}
+            {s.crown ? <Crown p={add(root, mul(s.crown, K3))} spin={crownSpin(t)} lie={t > K.egoTrip + 0.6 ? clamp((t - K.egoTrip - 0.6) * 4) : 0} /> : null}
+            {s.towel ? <Towel j={j} root={root} held={s.towelHeld ?? false} /> : null}
           </React.Fragment>
         );
       })}
-      {/* Discipline's towel on the rail until he takes it */}
-      {t < K.discOff + 0.45 || morning ? <TowelRail /> : null}
       {/* Heartbroken's treadmill: sparks off the back while he burns, smoke after */}
       <BeltSparks t={t} p={[TX(0), DECK + 0.05, -0.85]} amt={t > K.run + 0.5 && t < K.next ? 0.6 + 0.6 * ss(t, K.wave, K.wave + 0.3) : 0} />
       <Smoke t={t} p={[TX(0), 0.4, 0.95]} amt={t > K.err && t < K.next ? 0.8 : morning ? 0.35 : 0} />
       {/* the drop: a shock ring across the floor from Heartbroken's treadmill (and a smaller one on the second wave) */}
       <ShockRing t={t} at={K.drop} p={[TX(0), 0.012, 0]} r={4.5} />
       <ShockRing t={t} at={K.wave} p={[TX(0), 0.012, 0]} r={3} />
+      {/* the blast: sparks and debris out of the console, a flare, smoke; torn wires spitting at the uprights */}
+      <Blast t={t} at={K.wave} p={[TX(0), 1.1, 0.66]} />
+      {t > K.wave && t < K.next
+        ? [-1, 1].map((sd) => <Spark key={sd} p={[TX(0) + sd * 0.35, 1.0, 0.7]} w={0.12 + 0.1 * Math.abs(Math.sin(t * 37 + sd))} color="#ffd890" a={Math.sin(t * 53 + sd * 2) > 0.2 ? 1.4 : 0.2} />)
+        : null}
       {/* landings */}
-      <Dust t={t} at={K.motTrip + 0.85} p={[TX(4), 0, -1.6]} />
-      <Dust t={t} at={K.egoTrip + 0.85} p={[TX(2), 0, -1.7]} />
+      <Dust t={t} at={motHit()} p={[TX(4), 0, PLATES_Z + 0.1]} n={12} size={0.6} />
+      <Dust t={t} at={K.egoTrip + 0.9} p={[TX(2), 0, -2.6]} n={10} />
       {/* the thrown phone: on the floor, then the morning ping */}
       {t >= K.drop + 0.6 ? <Phone p={[TX(0) + PHONE_REST[0], PHONE_REST[1], PHONE_REST[2]]} rot={[-Math.PI / 2, 0, 0.6]} kind={morning ? 'ping' : 'msg'} lit={morning ? ss(t, K.ping, K.ping + 0.15) : 0.08} cracked /> : null}
       {morning && t >= K.ping ? <Spark p={[TX(0) + PHONE_REST[0], 0.05, PHONE_REST[2]]} w={0.6} color="#b8ccff" a={0.5 * ss(t, K.ping, K.ping + 0.2)} /> : null}
@@ -505,6 +593,28 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
         return <Spark key={`d${i}`} p={[0.6 - R(i + 3) * 6.5, y, -1.5 + R(i + 4) * 3]} w={0.012} color="#fff2e0" a={0.5} />;
       })}
       {void DISC_SPOT}
+    </>
+  );
+};
+
+const Blast: React.FC<{t: number; at: number; p: V3}> = ({t, at, p}) => {
+  const s = t - at;
+  if (s < 0 || s > 1.6) return null;
+  return (
+    <>
+      <Spark p={p} w={2.6 * (0.4 + s)} color="#ffe2b8" a={1.6 * Math.exp(-s * 7)} pw={1.6} />
+      <Spark p={p} w={1.2} color="#ffffff" a={2 * Math.exp(-s * 14)} />
+      {Array.from({length: 34}, (_, i) => {
+        const a = R(i + 70) * Math.PI * 2;
+        const el = 0.3 + R(i + 71) * 1.2;
+        const v = 2.5 + 4 * R(i + 72);
+        const life = 0.5 + 0.7 * R(i + 73);
+        if (s > life) return null;
+        const q: V3 = [p[0] + Math.cos(a) * v * s * 0.8, p[1] + el * v * s - 4.9 * s * s, p[2] + Math.sin(a) * v * s * 0.8 + 0.6 * s];
+        if (q[1] < 0) return null;
+        return <Spark key={i} p={q} w={0.035 + 0.03 * (1 - s / life)} color={i % 3 ? '#ffc070' : '#ffffff'} a={1.6 * (1 - s / life)} />;
+      })}
+      <Smoke t={t} p={[p[0], p[1], p[2]]} amt={Math.min(1, s * 3) * (1 - s / 1.6)} color="#2a2a30" rise={1.4} seed={90} />
     </>
   );
 };
@@ -522,21 +632,37 @@ const ShockRing: React.FC<{t: number; at: number; p: V3; r: number}> = ({t, at, 
   );
 };
 
-const towelM = () => std('#e8eef8', 0.9);
+const towelM = () => std('#cfd6e2', 0.95);
 const TowelRail: React.FC = () => (
-  <group position={[TX(1) + 0.38, 0.94, 0.36]}>
+  <group position={[TX(1) + 0.38, 0.88, 0.38]}>
     <Bx p={[0, -0.12, 0]} s={[0.035, 0.26, 0.2]} m={towelM()} />
   </group>
 );
-const Towel: React.FC<{j: ReturnType<typeof solve3>; root: V3}> = ({j, root}) => {
-  const sh = add(root, mul(j.sh[1], K3));
-  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...j.side), new THREE.Vector3(...j.up), new THREE.Vector3(...j.fwd)));
+/** a towel round the neck: over both shoulders, the ends in the hands */
+const Strip: React.FC<{a: V3; b: V3}> = ({a, b}) => {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const L = d.length();
+  if (L < 1e-4) return null;
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return <mesh geometry={BOX_G} material={towelM()} position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} scale={[0.085, L + 0.02, 0.022]} castShadow receiveShadow />;
+};
+const BOX_G = new THREE.BoxGeometry(1, 1, 1);
+const Towel: React.FC<{j: ReturnType<typeof solve3>; root: V3; held: boolean}> = ({j, root, held}) => {
+  const w = (p: V3) => add(root, mul(p, K3));
+  const nb = w(add(add(j.chest, mul(j.up, 0.06)), mul(j.fwd, -0.11)));
+  const sL = w(add(add(j.sh[0], mul(j.up, 0.075)), mul(j.fwd, -0.01)));
+  const sR = w(add(add(j.sh[1], mul(j.up, 0.075)), mul(j.fwd, -0.01)));
+  // the ends in the hands, or hanging down the chest while he runs
+  const hang = (i: number) => add(add(j.sh[i], mul(j.up, -0.26)), add(mul(j.fwd, 0.13), mul(j.side, (i ? -1 : 1) * 0.07)));
+  const eL = w(held ? add(j.hd[0], mul(j.up, 0.03)) : hang(0));
+  const eR = w(held ? add(j.hd[1], mul(j.up, 0.03)) : hang(1));
   return (
-    <group position={sh} quaternion={q}>
-      <Bx p={[0, 0.04, 0.05]} s={[0.1, 0.03, 0.18]} m={towelM()} />
-      <Bx p={[0, -0.12, 0.13]} s={[0.1, 0.32, 0.025]} m={towelM()} />
-      <Bx p={[0, -0.1, -0.08]} s={[0.1, 0.28, 0.025]} m={towelM()} />
-    </group>
+    <>
+      <Strip a={nb} b={sL} />
+      <Strip a={sL} b={eL} />
+      <Strip a={nb} b={sR} />
+      <Strip a={sR} b={eR} />
+    </>
   );
 };
 void clamp;

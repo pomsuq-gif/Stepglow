@@ -192,7 +192,7 @@ export const phoneR = (o: {z?: number; slump?: number; low?: number; head?: V3} 
   return {
     ...r,
     head: o.head ?? [0, -0.07 + 0.08 * lo, 0.07 - 0.04 * lo],
-    hand: [add(hp, [-0.045, 0, 0]), add(hp, [0.045, 0, 0])],
+    hand: [add(hp, [-0.064, -0.02, 0]), add(hp, [0.064, -0.02, 0])],
     elbow: [
       [-1, -0.8, -0.2],
       [1, -0.8, -0.2],
@@ -230,6 +230,36 @@ export const prone = (o: {z?: number; x?: number; y?: number; spread?: number; a
     knee: [
       [-0.6, -0.4, 0],
       [0.6, -0.4, 0],
+    ],
+  };
+};
+
+/** lying on the back, head toward +z, knees up a little, arms out on the floor */
+export const supine = (o: {z?: number; x?: number; y?: number; spread?: number} = {}): Rig => {
+  const z = o.z ?? 0;
+  const x = o.x ?? 0;
+  const y0 = o.y ?? 0;
+  const sp = o.spread ?? 1;
+  const pel: V3 = [x, y0 + 0.16, z - 0.24];
+  const up = norm([0.0, 0.1, 1]);
+  const shc = add(pel, mul(up, SHC));
+  return {
+    pel,
+    up,
+    fwd: [0, 1, -0.1],
+    head: [0, 0.01, 0],
+    hand: [add(shc, [-0.42 * sp, -0.15, -0.08]), add(shc, [0.44 * sp, -0.15, 0.02])],
+    elbow: [
+      [-0.3, 1, 0],
+      [0.3, 1, 0],
+    ],
+    foot: [
+      [x - 0.16 * sp, y0 + ANK + 0.01, z - 0.86],
+      [x + 0.13 * sp, y0 + ANK + 0.01, z - 0.9],
+    ],
+    knee: [
+      [-0.3, 1, 0.2],
+      [0.3, 1, 0.2],
     ],
   };
 };

@@ -43,7 +43,7 @@ const surface = (x: number, z: number) => {
 const inConsole = (q: V3, r: number) => {
   for (let i = 0; i < 5; i++) {
     const dx = Math.abs(q[0] - TX(i));
-    if (dx < 0.36 + r && q[1] > 0.92 - r && q[1] < 1.22 + r && q[2] > 0.58 - r && q[2] < 0.76 + r) return true;
+    if (dx < 0.3 + r && q[1] > 0.88 - r && q[1] < 1.12 + r && q[2] > 0.6 - r && q[2] < 0.74 + r) return true;
   }
   return false;
 };

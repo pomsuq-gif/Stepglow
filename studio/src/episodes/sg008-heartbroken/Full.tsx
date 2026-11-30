@@ -8,7 +8,7 @@ import {solve3, W3} from '../sg003-same-bar/rig3';
 import {hit, K, MUSIC_END, SECONDS, STUTTERS} from './grid';
 import {Gym} from './gym';
 import {Setup} from './pbr';
-import {castAt, CORE, K3, NAMES, PHONE_REST, TX, type St} from './plan';
+import {castAt, CORE, egoTimes, K3, motHit, NAMES, PHONE_REST, TX, type St} from './plan';
 import {cam, shotAt} from './shots';
 
 export const SG008_FPS = 60;
@@ -59,8 +59,8 @@ const Title: React.FC<{t: number}> = ({t}) => {
 /** names over the heads in the opening; then the one each shot is about, with OUT when he is done */
 const Names: React.FC<{t: number; c: Cam; st: St[]}> = ({t, c, st}) => {
   const shot = shotAt(t);
-  const outAt = [Infinity, Infinity, K.egoTrip + 0.75, K.talStep + 1.0, K.motTrip + 0.75];
-  const featured: Record<number, number> = {1: 4, 2: 3, 3: 2, 4: 0};
+  const outAt = [Infinity, Infinity, egoTimes().land, K.talStep + 1.0, motHit()];
+  const featured: Record<number, number> = {1: 4, 2: 3, 3: 2, 4: 2, 5: 0};
   const show = (i: number) => (shot === 0 ? t > K.names : featured[shot] === i);
   return (
     <>
@@ -167,7 +167,7 @@ export const SG008Full: React.FC<{withAudio?: boolean; camOverride?: Partial<Cam
   const st = castAt(t);
   const morning = t >= K.next;
   // flashes: the crack (pink), the drop (white-pink), the second wave; a heartbeat pulse in the stutters
-  const flash = 0.35 * hit(t, K.crack, 10) + 0.5 * hit(t, K.drop, 11) + 0.3 * hit(t, K.wave, 8) + 0.3 * hit(t, K.next, 14);
+  const flash = 0.35 * hit(t, K.crack, 10) + 0.5 * hit(t, K.drop, 11) + 0.22 * hit(t, K.wave, 12) + 0.3 * hit(t, K.next, 14);
   const beatPulse = t > K.hbLook && t < K.drop ? STUTTERS.reduce((m, s) => Math.max(m, hit(t, s, 14)), 0) : 0;
   const red = t > K.drop && t < K.next ? 0.18 + 0.08 * Math.sin(t * 9) : 0.25 * beatPulse;
   return (

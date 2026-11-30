@@ -2,7 +2,7 @@ import type {V3} from '../nc001-work-smart/kit3d';
 import {clamp, easeInOut, easeOut, lerp, rnd, seg, ss} from '../nc001-work-smart/anim';
 import {add, ANK, HB, mixRig, mul, norm, phone as sitPhone, rigAt, solve3, type Rig} from '../sg003-same-bar/rig3';
 import {BEAT, K, SECONDS} from './grid';
-import {JOG, mixGait, moveRig, phoneR, prone, run, SHC, shift, SPRINT, standR, trip, turn, WALK, type Gait} from './run';
+import {JOG, mixGait, moveRig, phoneR, prone, run, SHC, shift, SPRINT, standR, supine, trip, turn, WALK, type Gait} from './run';
 
 /**
  * SG008 plan: every character as a function of time → pose (figure-local), where the figure stands in the world,
@@ -15,10 +15,10 @@ export const DECK = 0.2;
 export const TX = (i: number) => -GAP * i;
 /** deck ends (world z, from the treadmill centre) and the console */
 export const DECK_Z: [number, number] = [-0.85, 0.85];
-export const CONSOLE: V3 = [0, 1.07, 0.66];
+export const CONSOLE: V3 = [0, 1.0, 0.66];
 /** buttons, world offsets from the treadmill centre */
-export const BTN_PLUS: V3 = [0.2, 1.19, 0.6];
-export const BTN_MAX: V3 = [0.06, 1.19, 0.6];
+export const BTN_PLUS: V3 = [0.17, 1.1, 0.61];
+export const BTN_MAX: V3 = [0.05, 1.1, 0.61];
 /** a world point (relative to treadmill i) → figure-local of the runner on it */
 export const toLocal = (p: V3): V3 => [p[0] / K3, (p[1] - DECK) / K3, p[2] / K3];
 
@@ -43,9 +43,11 @@ export type St = {
   /** visible at all */
   on: boolean;
   /** props */
-  phone?: {p: V3; q?: V3[]; lit: number} | null;
+  /** p: the gripping hand (or between both hands), face: the point the screen looks at (the head), q: free spin when thrown */
+  phone?: {p: V3; q?: V3[]; lit: number; face?: V3; two?: boolean} | null;
   crown?: V3 | null;
   towel?: boolean;
+  towelHeld?: boolean;
 };
 
 /* ───────────── integrating a gait: phase (cycles) and belt travel ───────────── */
@@ -85,46 +87,92 @@ const EDGE = (DECK_Z[0] + 0.05) / K3; // local z of the rear end
  * the runner trips at tTrip; frozen = his pose that moment; v = belt speed (world m/s).
  * Returns the pose (local) and how far below the deck he is (local y).
  */
-const fallOff = (t: number, tTrip: number, frozen: Rig, v0: number, side = 0): {rig: Rig; spent: number; off: number} => {
+export type FallOpts = {
+  /** upward kick off the rear roller (m/s), extra backward speed (×), turns rolled after the first impact (radians), a wall it stops against (world z) */
+  vy0?: number;
+  kick?: number;
+  roll?: number;
+  stopZ?: number;
+  /** floor friction (1/s) */
+  fr?: number;
+};
+/** the moments of a fall, for sound and effects: off the roller, first impact, the stop */
+export const fallTimes = (tTrip: number, frozen: Rig, v0: number, o: FallOpts = {}) => {
+  const v = Math.min(v0, 3.4);
+  const vl = v / K3;
+  const flat0 = prone({z: frozen.pel[2] + 0.38, x: frozen.pel[0]});
+  const sOff = Math.max(0, (flat0.pel[2] + 1.02 - EDGE) / vl);
+  const g = 9.8 / K3;
+  const vy = (o.vy0 ?? 0.8) / K3;
+  const DROP = DECK / K3;
+  const uLand = (vy + Math.sqrt(vy * vy + 2 * g * DROP)) / g;
+  return {off: tTrip + sOff, land: tTrip + sOff + uLand};
+};
+
+const fallOff = (t: number, tTrip: number, frozen: Rig, v0: number, side = 0, o: FallOpts = {}): {rig: Rig; spent: number; off: number} => {
   const s = t - tTrip;
   const v = Math.min(v0, 3.4);
   const vl = v / K3;
-  // the belt starts carrying him once he is down on it; one continuous offset for the whole fall
-  const t0 = 0;
-  const carry = (u: number) => -vl * Math.max(0, u - t0);
+  const carry = (u: number) => -vl * Math.max(0, u);
   if (s < FALL) return {rig: shift(trip(frozen, s / FALL), [0, 0, carry(s)]), spent: 0, off: 0};
-  const flat0 = prone({z: frozen.pel[2] + 0.38, x: frozen.pel[0]});
-  // the middle of the body passes the rear roller first (legs droop over it), the hands last (then he drops)
-  const sCom = t0 + Math.max(0, (flat0.pel[2] + 0.25 - EDGE) / vl);
-  const sOff = t0 + Math.max(0, (flat0.pel[2] + 1.02 - EDGE) / vl);
+  const zp = frozen.pel[2] + 0.38;
+  const flat0 = prone({z: zp, x: frozen.pel[0]});
+  // the middle of the body passes the rear roller first (legs droop over it), the hands last (then he goes)
+  const sCom = Math.max(0, (flat0.pel[2] + 0.25 - EDGE) / vl);
+  const sOff = Math.max(0, (flat0.pel[2] + 1.02 - EDGE) / vl);
   const DROP = DECK / K3;
-  const FLY = 0.2;
+  const g = 9.8 / K3;
   const droopMax = Math.min(0.42, (sOff - sCom) * 2.6);
-  // never further than the feet touching the floor behind the roller
-  const footZ = (dzz: number) => frozen.pel[2] + 0.38 - 0.94 + dzz;
+  const footZ = (dzz: number) => zp - 0.94 + dzz;
   const floorDroop = (dzz: number) => Math.asin(Math.min(1, (DROP * 0.9) / Math.max(0.05, EDGE - footZ(dzz))));
+  const vy = (o.vy0 ?? 0.8) / K3;
+  const vz = vl * (o.kick ?? 1);
+  const uLand = (vy + Math.sqrt(vy * vy + 2 * g * DROP)) / g;
   let dz: number;
   let dy = 0;
   let droop = 0;
   let spent = 0;
+  let phi = 0;
+  let spread = 1;
   if (s < sOff) {
     dz = carry(s);
     droop = s > sCom ? Math.min(floorDroop(dz), droopMax * Math.min(1, (s - sCom) / Math.max(0.01, sOff - sCom))) : 0;
-  } else if (s < sOff + FLY) {
-    const u = s - sOff;
-    dz = carry(sOff) - vl * u;
-    dy = -Math.min(DROP, 0.5 * (9.8 / K3) * u * u * 1.6);
-    droop = Math.min(floorDroop(carry(sOff)), droopMax) * (1 - u / FLY);
   } else {
-    const u = s - sOff - FLY;
-    const fr = 4.5;
-    dz = carry(sOff) - vl * FLY - (vl * (1 - Math.exp(-fr * u))) / fr;
-    dy = -DROP + 0.035 * Math.max(0, Math.sin(u * 14)) * Math.exp(-u * 7);
-    spent = ss(u, 0.2, 1.2);
+    const u = s - sOff;
+    const z0 = carry(sOff);
+    if (u < uLand) {
+      // launched off the roller
+      dz = z0 - vz * u;
+      dy = vy * u - 0.5 * g * u * u;
+      droop = Math.min(floorDroop(z0), droopMax) * (1 - u / uLand);
+      spread = 1 + 0.4 * Math.sin(Math.PI * (u / uLand));
+    } else {
+      // impact, one short bounce, sliding and rolling to a stop (or against the wall)
+      const w = u - uLand;
+      const zl = z0 - vz * uLand;
+      const fr = o.fr ?? 3.6;
+      dz = zl - (vz * (1 - Math.exp(-fr * w))) / fr;
+      const vb = 0.32 * (g * uLand - vy);
+      const tb = (2 * vb) / g;
+      dy = -DROP + (w < tb ? vb * w - 0.5 * g * w * w : 0);
+      phi = (o.roll ?? 0) * (1 - Math.exp(-w * 4.2));
+      const rolling = (o.roll ?? 0) > 0 ? Math.exp(-w * 3) : 0;
+      spread = 1 - 0.55 * rolling * (1 - Math.exp(-w * 20)) + 0.25 * (1 - rolling);
+      spent = ss(w, 0.3, 1.3);
+    }
   }
-  const sd = s - FALL;
-  const jit = Math.sin(sd * 19) * Math.exp(-sd * 2.5);
-  let r = prone({z: frozen.pel[2] + 0.38, x: frozen.pel[0] + side * 0.1 * clamp(sd), spread: 1 + 0.25 * clamp(sd * 2), jit});
+  // the wall / the plates: the feet stop there (local z of the feet = zp − 0.94 + dz)
+  if (o.stopZ !== undefined) {
+    const lim = o.stopZ / K3 - zp + 0.94;
+    if (dz < lim) dz = lim + 0.03 * Math.max(0, Math.sin((s - sOff) * 18)) * Math.exp(-(s - sOff) * 4);
+  }
+  const jit = Math.sin(s * 19) * Math.exp(-Math.max(0, s - FALL) * 2.5);
+  // the roll about the body's long axis: face down → side → back → side → face down
+  const k = ((phi % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const base = k < Math.PI / 2 || k > (3 * Math.PI) / 2 ? prone({z: zp, x: frozen.pel[0] + side * 0.1, spread, jit}) : supine({z: zp, x: frozen.pel[0] + side * 0.1, spread});
+  const rel = k < Math.PI / 2 ? k : k > (3 * Math.PI) / 2 ? k - 2 * Math.PI : k - Math.PI;
+  const axisC: V3 = [base.pel[0], 0.21, base.pel[2] + 0.2];
+  let r = Math.abs(rel) > 1e-3 ? moveRig(base, axisC, [0, 0, 1], -rel * Math.sign(side || 1)) : base;
   r = shift(r, [0, dy, dz]);
   // legs hanging over the roller: pivot about the rear edge (feet go down, the front stays on the belt)
   if (droop > 0) r = moveRig(r, [0, dy, EDGE], [1, 0, 0], -droop);
@@ -204,7 +252,7 @@ const heartbroken = (t: number): St => {
     const tr2 = ss(t, K.hush - 0.2, K.hush + 0.3) * 0.006;
     rig = {...rig, hand: [add(rig.hand[0], [Math.sin(t * 71) * tr2, Math.sin(t * 53) * tr2, 0]), add(rig.hand[1], [Math.sin(t * 67) * tr2, Math.cos(t * 59) * tr2, 0])]};
     const hp = mul(add(rig.hand[0], rig.hand[1]), 0.5);
-    phone = {p: add(hp, [0, 0.02, 0.01]), lit: 1};
+    phone = {p: hp, lit: 1, face: solve3(rig).head, two: true};
   } else if (t < K.run) {
     rig = hbAction(t);
   } else {
@@ -218,7 +266,7 @@ const heartbroken = (t: number): St => {
   }
   // the phone: in the hands, then flying, then smashed on the floor
   if (t >= K.drop && t < RELEASE) {
-    phone = {p: rig.hand[1], lit: 1};
+    phone = {p: rig.hand[1], lit: 1, face: solve3(rig).head};
   } else if (t >= RELEASE) {
     const u = t - RELEASE;
     const T = 0.42;
@@ -243,7 +291,7 @@ const heartbroken = (t: number): St => {
     boardHot = 1;
   } else if (t >= K.run + 0.4) {
     const n = lerp(18, 99, Math.pow(seg(t, K.run + 0.4, K.err), 1.6));
-    board = t >= K.err ? (t < K.err + 0.9 || blink(t, 3) ? 'ERR' : '') : display(n);
+    board = t >= K.wave ? (blink(t, 7) && t < K.wave + 1.2 ? 'ERR' : '') : t >= K.err ? (t < K.err + 0.9 || blink(t, 3) ? 'ERR' : '') : display(n);
     boardHot = clamp(seg(t, K.run, K.err));
   }
   return {rig, root, core, energy, crack, fire, spent: 0, belt, board, boardHot, on: t < K.next, phone};
@@ -280,7 +328,8 @@ const discipline = (t: number): St => {
   const belt = at(tr.belt, t);
   let root: V3 = [TX(1), DECK, 0];
   let rig: Rig;
-  let towel = false;
+  const towel = true;
+  let held = false;
   if (t < K.discOff || t >= K.next) {
     rig = discRun(t);
   } else {
@@ -290,17 +339,39 @@ const discipline = (t: number): St => {
     const hop = easeInOut(hopK);
     const spot: V3 = [DISC_SPOT[0] - TX(1), 0, DISC_SPOT[2]];
     root = [TX(1) + spot[0] * hop, DECK * (1 - ss(hopK, 0.55, 1)) + 0.1 * Math.sin(Math.PI * hopK), spot[2] * hop];
-    const st = standR({lean: 3});
-    const faceHB = turn(st, -0.9 * easeInOut(clamp((s - 0.3) / 0.5)));
-    rig = faceHB;
-    const grab = clamp((s - 0.2) / 0.25) * (1 - clamp((s - 0.55) / 0.3));
-    if (grab > 0) rig = withHand(rig, 1, add(shcOf(rig), [0.25, -0.22, 0.25]), [1, -0.3, -0.2], grab);
-    towel = s > 0.45;
+    // towel off the rail, round the neck, both hands on its ends; weight on one leg, turned to Heartbroken; a nod
+    const st = standR({lean: 2});
+    const pose: Rig = {
+      ...st,
+      pel: add(st.pel, [0.035, -0.012, 0]),
+      up: norm([-0.045, 1, 0.02]),
+      head: [0.012, 0.004, 0.01],
+      foot: [
+        [-0.14, ANK, 0.07],
+        [0.07, ANK, -0.02],
+      ],
+      knee: [
+        [-0.25, 0, 1],
+        [0.1, 0, 1],
+      ],
+    };
+    const sh = shcOf(pose);
+    const towelHands: Rig = {
+      ...pose,
+      hand: [add(sh, [-0.1, -0.21, 0.14]), add(sh, [0.105, -0.17, 0.14])],
+      elbow: [
+        [-1, -0.7, 0.1],
+        [1, -0.7, 0.1],
+      ],
+    };
+    const ang = -0.95 * easeInOut(clamp((s - 0.25) / 0.55));
+    // both hands up to the towel ends
+    rig = mixRig(pose, towelHands, easeInOut(clamp((s - 0.3) / 0.4)));
+    rig = turn(rig, ang);
+    held = s > 0.55;
     const nodT = t - K.nod;
-    const nod = nodT > 0 && nodT < 0.6 ? Math.sin((nodT / 0.6) * Math.PI) : 0;
-    rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0, -0.05 * nod, 0.05 * nod])};
-    // hand on the towel end
-    rig = withHand(rig, 1, add(shcOf(rig), [0.12, -0.12, 0.12]), [1, -0.6, 0], clamp((s - 0.55) / 0.3));
+    const nod = nodT > 0 && nodT < 0.7 ? Math.sin((nodT / 0.7) * Math.PI) : 0;
+    rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0, -0.05 * nod, 0.045 * nod])};
     // out of his last stride
     const lastRun = discRun(K.discOff);
     rig = mixRig(lastRun, rig, easeInOut(clamp(s / 0.3)));
@@ -308,7 +379,7 @@ const discipline = (t: number): St => {
   let board = '10.0';
   if (t >= K.watch && t < K.next) board = display(lerp(10, 0, discSlow(t)));
   if (t >= K.discOff && t < K.next) board = '0.0';
-  return {rig, root, core: CORE[1], energy: 0.95, crack: 0, fire: 0, spent: 0, belt, board, boardHot: 0, on: true, towel};
+  return {rig, root, core: CORE[1], energy: 0.95, crack: 0, fire: 0, spent: 0, belt, board, boardHot: 0, on: true, towel, towelHeld: held};
 };
 
 /* ───────────── 2. EGO ───────────── */
@@ -326,6 +397,8 @@ const egoTrack = lazy(() => makeTrack((t) => {
 }));
 const egoFrozen = lazy(() => run(at(egoTrack().ph, K.egoTrip), egoGait(K.egoTrip)));
 const CROWN_FLY = 0.6;
+/** Ego is launched high, rolls half a turn and ends up on his back */
+export const EGO_FALL: FallOpts = {vy0: 1.5, kick: 0.9, roll: Math.PI, fr: 5.5};
 
 const ego = (t: number): St => {
   const tr = egoTrack();
@@ -355,7 +428,7 @@ const ego = (t: number): St => {
     crown = add(j.head, mul(j.up, HB.headR * 0.72));
   } else {
     const v = vb(egoGait(K.egoTrip), egoCycle(K.egoTrip));
-    const f = fallOff(t, K.egoTrip, egoFrozen(), v, 1);
+    const f = fallOff(t, K.egoTrip, egoFrozen(), v, 1, EGO_FALL);
     rig = f.rig;
     spent = f.spent;
     // the crown flies off forward-up, lands on the floor and rolls
@@ -394,7 +467,7 @@ const talent = (t: number): St => {
     const p = 1;
     rig = withHand(rig, 1, add(shcOf(rig), [0.05, -0.06, 0.3]), [1, -0.7, -0.2], p);
     rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0, -0.04 * p, 0.05 * p])};
-    phone = {p: rig.hand[1], lit: 1};
+    phone = {p: rig.hand[1], lit: 1, face: solve3(rig).head};
   } else {
     const s = t - K.talStep;
     // up onto the side rails (feet apart), phone up; a hop off to the side; turn round, walk to the back, sit with the phone
@@ -421,7 +494,7 @@ const talent = (t: number): St => {
     }
     const sitting = walkT > 1.8 ? easeInOut(clamp((walkT - 1.8) / 0.55)) : 0;
     rig = withHand(rig, 1, add(shcOf(rig), turnV([0.05, -0.08, 0.3], ang)), turnV([1, -0.7, -0.2], ang), 1 - sitting);
-    phone = {p: sitting > 0.5 ? mul(add(rig.hand[0], rig.hand[1]), 0.5) : rig.hand[1], lit: 1};
+    phone = {p: sitting > 0.5 ? mul(add(rig.hand[0], rig.hand[1]), 0.5) : rig.hand[1], lit: 1, face: solve3(rig).head, two: sitting > 0.5};
   }
   return {rig, root, core: CORE[3], energy: 0.8, crack: 0, fire: 0, spent: 0, belt, board: '10.0', boardHot: 0, on: t < K.next, phone};
 };
@@ -437,6 +510,20 @@ const motTrack = lazy(() => makeTrack((t) => {
   return {cycle: motCycle(tt), v: vb(motGait(tt), motCycle(tt))};
 }));
 const motFrozen = lazy(() => run(at(motTrack().ph, K.motTrip), motGait(K.motTrip)));
+/** the stack of weight plates behind Motivation's treadmill (world z) */
+export const PLATES_Z = -3.35;
+/** Motivation: off the roller, a full roll along the floor, straight into the plates */
+export const MOT_FALL: FallOpts = {vy0: 1.1, kick: 1.3, roll: 2 * Math.PI, stopZ: PLATES_Z + 0.25};
+export const motTimes = lazy(() => fallTimes(K.motTrip, motFrozen(), vb(motGait(K.motTrip), motCycle(K.motTrip)), MOT_FALL));
+/** the moment Motivation's feet hit the plates (first frame his slide is stopped) */
+export const motHit = lazy(() => {
+  for (let t = K.motTrip + FALL; t < K.motTrip + 2.5; t += 1 / 240) {
+    const r = motivation(t).rig;
+    if (Math.min(r.foot[0][2], r.foot[1][2]) <= PLATES_Z / K3 + 0.26 / K3 + 0.002) return t;
+  }
+  return K.motTrip + 0.8;
+});
+export const egoTimes = lazy(() => fallTimes(K.egoTrip, egoFrozen(), vb(egoGait(K.egoTrip), egoCycle(K.egoTrip)), EGO_FALL));
 
 const motivation = (t: number): St => {
   const tr = motTrack();
@@ -450,7 +537,7 @@ const motivation = (t: number): St => {
     const fp = ss(t, 0.5, 0.85) * (1 - ss(t, 1.15, 1.55));
     if (fp > 0) rig = withHand(rig, 1, add(shcOf(rig), [0.18, 0.42, 0.08]), [1, -0.3, -0.6], fp);
   } else {
-    const f = fallOff(t, K.motTrip, motFrozen(), vb(motGait(K.motTrip), motCycle(K.motTrip)), -1);
+    const f = fallOff(t, K.motTrip, motFrozen(), vb(motGait(K.motTrip), motCycle(K.motTrip)), -1, MOT_FALL);
     rig = f.rig;
     spent = f.spent;
   }
