@@ -5,7 +5,7 @@ import type {V3} from '../nc001-work-smart/kit3d';
 import {add, HB, mul, solve3} from '../sg003-same-bar/rig3';
 import {BeltSparks, BodyFire, Dust, Smoke} from './fx';
 import {K} from './grid';
-import {Bx, glowM, P, Porcelain, Seg, Spark, Sph, std} from './pbr';
+import {Bx, glowM, OUTLINE, OutlineSync, P, Porcelain, Seg, Spark, Sph, std} from './pbr';
 import {CORE, DECK, DISC_SPOT, K3, motHit, PHONE_REST, PLATES_Z, TX, type St} from './plan';
 
 /* ───────────── canvas textures ───────────── */
@@ -273,13 +273,13 @@ const Treadmill: React.FC<{x: number; belt: number; board: string; color: string
 
 /** the console blown off (s = seconds since the blast): up and forward with a spin, lands and skids */
 const CON0: V3 = [0, 1.0, 0.66];
-const CON_V: V3 = [0.9, 3.6, 1.7];
+const CON_V: V3 = [-0.3, 4.8, -2.0];
 const conLand = (CON_V[1] + Math.sqrt(CON_V[1] * CON_V[1] + 2 * 9.8 * (CON0[1] - 0.06))) / 9.8;
 const consolePos = (s: number): V3 => {
   if (s < 0) return CON0;
   const u = Math.min(s, conLand);
   const skid = s > conLand ? (1 - Math.exp(-(s - conLand) * 5)) / 5 : 0;
-  return [CON0[0] + CON_V[0] * u + 0.6 * skid, s < conLand ? CON0[1] + CON_V[1] * u - 4.9 * u * u : 0.06, CON0[2] + CON_V[2] * u + 1.0 * skid];
+  return [CON0[0] + CON_V[0] * u - 0.2 * skid, s < conLand ? CON0[1] + CON_V[1] * u - 4.9 * u * u : 0.06, CON0[2] + CON_V[2] * u - 0.7 * skid];
 };
 const consoleRot = (s: number, ry: number): [number, number, number] => {
   if (s < 0) return [ry, 0, 0];
@@ -393,8 +393,8 @@ const RingLight: React.FC<{t: number; knocked: number}> = ({t, knocked}) => {
 const PLATE_N = 7;
 const Plates: React.FC<{t: number}> = ({t}) => {
   const hitT = motHit();
-  const iron = std('#1c1e24', 0.45, 0.7);
-  const rim = std('#3a3e48', 0.35, 0.8);
+  const BUMP = ['#d8323a', '#2a62d8', '#f0c020', '#2aa860', '#d8323a', '#2a62d8', '#f0c020'];
+  const rim = std('#c8ccd6', 0.3, 0.9);
   const base: V3 = [TX(4) + 0.05, 0, PLATES_Z - 0.1];
   return (
     <>
@@ -423,7 +423,10 @@ const Plates: React.FC<{t: number}> = ({t}) => {
         }
         return (
           <group key={i} position={p} rotation={rot}>
-            <mesh material={iron} castShadow receiveShadow>
+            <mesh material={std(BUMP[i], 0.55, 0, {emissive: BUMP[i], emissiveIntensity: 0.12})} castShadow receiveShadow>
+              <cylinderGeometry args={[r, r, h, 28]} />
+            </mesh>
+            <mesh material={OUTLINE}>
               <cylinderGeometry args={[r, r, h, 28]} />
             </mesh>
             <mesh material={rim} position={[0, 0, 0]}>
@@ -451,6 +454,9 @@ const Phone: React.FC<{p: V3; rot?: V3; q?: THREE.Quaternion; kind: 'msg' | 'pin
   return (
     <group position={p} rotation={q ? undefined : rot} quaternion={q}>
       <mesh material={std('#0b0c10', 0.3, 0.5)} castShadow>
+        <boxGeometry args={[0.078, 0.158, 0.011]} />
+      </mesh>
+      <mesh material={OUTLINE}>
         <boxGeometry args={[0.078, 0.158, 0.011]} />
       </mesh>
       <mesh position={[0, 0, 0.0058]} material={scr}>
@@ -499,9 +505,9 @@ const Crown: React.FC<{p: V3; spin: number; lie?: number}> = ({p, spin, lie = 0}
         const pb: V3 = [Math.cos(b) * R0, 0, Math.sin(b) * R0];
         return (
           <React.Fragment key={i}>
-            <Seg a={pa} b={pb} r={0.022} m={gold} />
-            <Seg a={pa} b={add(pa, [0, 0.11, 0])} r={0.016} m={gold} />
-            <Sph p={add(pa, [0, 0.12, 0])} r={0.017} m={gold} />
+            <Seg a={pa} b={pb} r={0.022} m={gold} outline />
+            <Seg a={pa} b={add(pa, [0, 0.11, 0])} r={0.016} m={gold} outline />
+            <Sph p={add(pa, [0, 0.12, 0])} r={0.017} m={gold} outline />
           </React.Fragment>
         );
       })}
@@ -510,6 +516,31 @@ const Crown: React.FC<{p: V3; spin: number; lie?: number}> = ({p, spin, lie = 0}
 };
 
 /* ───────────── the whole set ───────────── */
+
+/** a soft cone of light in the haze, from a ceiling spot down to the treadmill */
+const BEAM_V = `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
+const BEAM_F = `uniform vec3 uC; uniform float uA; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ float f = pow(abs(dot(normalize(vN), normalize(vV))), 1.8); float a = uA * f * (0.15 + 0.85 * vUv.y); gl_FragColor = vec4(uC * a, a); }`;
+const beamMats = new Map<string, THREE.ShaderMaterial>();
+const beamMat = (c: string, a: number) => {
+  const k = `${c}${a.toFixed(3)}`;
+  let m = beamMats.get(k);
+  if (!m) {
+    m = new THREE.ShaderMaterial({vertexShader: BEAM_V, fragmentShader: BEAM_F, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: {uC: {value: new THREE.Color(c)}, uA: {value: a}}});
+    beamMats.set(k, m);
+  }
+  return m;
+};
+const Beam: React.FC<{p: V3; to: V3; color: string; a: number; r?: number}> = ({p, to, color, a, r = 0.9}) => {
+  const d = new THREE.Vector3(to[0] - p[0], to[1] - p[1], to[2] - p[2]);
+  const L = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.clone().normalize());
+  return (
+    <mesh position={[(p[0] + to[0]) / 2, (p[1] + to[1]) / 2, (p[2] + to[2]) / 2]} quaternion={q} material={beamMat(color, a)} renderOrder={6}>
+      <cylinderGeometry args={[0.08, r, L, 32, 1, true]} />
+    </mesh>
+  );
+};
 
 /** ceiling key lights: one over each treadmill; the near three cast shadows */
 const Lights: React.FC<{morning: number; t: number}> = ({morning, t}) => {
@@ -527,6 +558,7 @@ const Lights: React.FC<{morning: number; t: number}> = ({morning, t}) => {
         return (
           <React.Fragment key={i}>
             <primitive object={tg} />
+            {morning < 0.5 ? <Beam p={[x + 0.4, 4.0, 1.9]} to={[x, 0.0, -0.1]} color="#ffe2c4" a={0.05} r={i < 3 ? 1.0 : 1.4} /> : null}
             <spotLight position={[x + 0.4, 4.0, 1.9]} target={tg} color="#ffe9d6" intensity={night * 2.6 + morning * 1.2} angle={i < 3 ? 0.42 : 0.62} penumbra={0.75} decay={0} castShadow={i === 0} shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-0.0004} shadow-radius={5} />
           </React.Fragment>
         );
@@ -549,6 +581,7 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
     <>
       <color attach="background" args={['#04050a']} />
       <fog attach="fog" args={[morning ? '#2a3448' : '#06080f', 9, 30]} />
+      <OutlineSync />
       <Room morning={morning} />
       <Lights morning={morning} t={t} />
       {st.map((s, i) => (
@@ -578,6 +611,13 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
       <ShockRing t={t} at={K.wave} p={[TX(0), 0.012, 0]} r={3} />
       {/* the blast: sparks and debris out of the console, a flare, smoke; torn wires spitting at the uprights */}
       <Blast t={t} at={K.wave} p={[TX(0), 1.1, 0.66]} />
+      {t > K.wave && t < K.wave + conLand + 0.1
+        ? Array.from({length: 10}, (_, i) => {
+            const back = i * 0.035;
+            const q = consolePos(Math.max(0, t - K.wave - back));
+            return <Spark key={`tr${i}`} p={[TX(0) + q[0], q[1], q[2]]} w={0.16 - i * 0.012} color={i % 2 ? '#ffb060' : '#ff4a4a'} a={1.4 * (1 - i / 10)} />;
+          })
+        : null}
       {t > K.wave && t < K.next
         ? [-1, 1].map((sd) => <Spark key={sd} p={[TX(0) + sd * 0.35, 1.0, 0.7]} w={0.12 + 0.1 * Math.abs(Math.sin(t * 37 + sd))} color="#ffd890" a={Math.sin(t * 53 + sd * 2) > 0.2 ? 1.4 : 0.2} />)
         : null}
@@ -632,7 +672,7 @@ const ShockRing: React.FC<{t: number; at: number; p: V3; r: number}> = ({t, at, 
   );
 };
 
-const towelM = () => std('#cfd6e2', 0.95);
+const towelM = () => std('#6cc4f0', 0.95);
 const TowelRail: React.FC = () => (
   <group position={[TX(1) + 0.38, 0.88, 0.38]}>
     <Bx p={[0, -0.12, 0]} s={[0.035, 0.26, 0.2]} m={towelM()} />
@@ -644,7 +684,13 @@ const Strip: React.FC<{a: V3; b: V3}> = ({a, b}) => {
   const L = d.length();
   if (L < 1e-4) return null;
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  return <mesh geometry={BOX_G} material={towelM()} position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} scale={[0.085, L + 0.02, 0.022]} castShadow receiveShadow />;
+  const pos: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  return (
+    <>
+      <mesh geometry={BOX_G} material={towelM()} position={pos} quaternion={q} scale={[0.12, L + 0.03, 0.03]} castShadow receiveShadow />
+      <mesh geometry={BOX_G} material={OUTLINE} position={pos} quaternion={q} scale={[0.12, L + 0.03, 0.03]} />
+    </>
+  );
 };
 const BOX_G = new THREE.BoxGeometry(1, 1, 1);
 const Towel: React.FC<{j: ReturnType<typeof solve3>; root: V3; held: boolean}> = ({j, root, held}) => {

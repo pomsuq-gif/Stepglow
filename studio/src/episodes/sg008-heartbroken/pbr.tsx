@@ -57,15 +57,24 @@ export const SPH = new THREE.SphereGeometry(1, 30, 20);
 export const BOX = new THREE.BoxGeometry(1, 1, 1);
 const Y = new THREE.Vector3(0, 1, 0);
 
-export const Seg: React.FC<{a: V3; b: V3; r: number; m: THREE.Material; cast?: boolean}> = ({a, b, r, m, cast = true}) => {
+export const Seg: React.FC<{a: V3; b: V3; r: number; m: THREE.Material; cast?: boolean; outline?: boolean}> = ({a, b, r, m, cast = true, outline = false}) => {
   const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const L = d.length();
   if (L < 1e-5) return null;
   const q = new THREE.Quaternion().setFromUnitVectors(Y, d.normalize());
-  return <mesh geometry={CYL} material={m} position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} scale={[r, L, r]} castShadow={cast} receiveShadow />;
+  const pos: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  return (
+    <>
+      <mesh geometry={CYL} material={m} position={pos} quaternion={q} scale={[r, L, r]} castShadow={cast} receiveShadow />
+      {outline ? <mesh geometry={CYL} material={OUTLINE} position={pos} quaternion={q} scale={[r, L, r]} /> : null}
+    </>
+  );
 };
-export const Sph: React.FC<{p: V3; r: number | V3; m: THREE.Material; q?: THREE.Quaternion; cast?: boolean}> = ({p, r, m, q, cast = true}) => (
-  <mesh geometry={SPH} material={m} position={p} quaternion={q} scale={typeof r === 'number' ? [r, r, r] : r} castShadow={cast} receiveShadow />
+export const Sph: React.FC<{p: V3; r: number | V3; m: THREE.Material; q?: THREE.Quaternion; cast?: boolean; outline?: boolean}> = ({p, r, m, q, cast = true, outline = false}) => (
+  <>
+    <mesh geometry={SPH} material={m} position={p} quaternion={q} scale={typeof r === 'number' ? [r, r, r] : r} castShadow={cast} receiveShadow />
+    {outline ? <mesh geometry={SPH} material={OUTLINE} position={p} quaternion={q} scale={typeof r === 'number' ? [r, r, r] : r} /> : null}
+  </>
 );
 export const Bx: React.FC<{p: V3; s: V3; m: THREE.Material; rx?: number; ry?: number; rz?: number; cast?: boolean; receive?: boolean}> = ({p, s, m, rx = 0, ry = 0, rz = 0, cast = true, receive = true}) => (
   <mesh geometry={BOX} material={m} position={p} rotation={[rx, ry, rz]} scale={s} castShadow={cast} receiveShadow={receive} />
@@ -108,6 +117,41 @@ export const Spark: React.FC<{p: V3; w: number; h?: number; color: string; a: nu
       <mesh geometry={PLANE} material={spriteMat(color, clamp(a, 0, 3), pw)} scale={[w, h ?? w, 1]} rotation={[0, 0, rot]} renderOrder={9} />
     </Bill>
   );
+
+/* ───────────── cartoon outline: an inverted hull pushed out in screen space ───────────── */
+
+const OUT_V = /* glsl */ `
+uniform float uW; uniform vec2 uRes;
+void main(){
+  vec4 clip = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec3 n = normalize(normalMatrix * normal);
+  vec2 d = (projectionMatrix * vec4(n, 0.0)).xy;
+  float l = length(d);
+  d = l > 1e-5 ? d / l : vec2(0.0);
+  clip.xy += d * uW * clip.w * 2.0 / uRes;
+  gl_Position = clip;
+}`;
+const OUT_F = /* glsl */ `uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, 1.0); }`;
+/** the ink line round every part of the figures; width in pixels of the 1080-wide frame */
+export const OUTLINE = new THREE.ShaderMaterial({
+  vertexShader: OUT_V,
+  fragmentShader: OUT_F,
+  side: THREE.BackSide,
+  toneMapped: false,
+  uniforms: {uW: {value: 4.5}, uRes: {value: new THREE.Vector2(1080, 1920)}, uC: {value: new THREE.Color('#05060c')}},
+});
+export const OUTLINE_PX = 7;
+/** keeps the line the same thickness at any render scale */
+export const OutlineSync: React.FC = () => {
+  const {gl} = useThree();
+  useFrame(() => {
+    const v = new THREE.Vector2();
+    gl.getDrawingBufferSize(v);
+    OUTLINE.uniforms.uRes.value.copy(v);
+    OUTLINE.uniforms.uW.value = OUTLINE_PX * (v.x / 1080);
+  }, 0);
+  return null;
+};
 
 /* ───────────── the porcelain stickman ───────────── */
 
@@ -157,7 +201,14 @@ const dist = (a: V3, b: V3) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])
 
 const Bone: React.FC<{a: V3; b: V3; r0: number; r1: number; m: THREE.Material}> = ({a, b, r0, r1, m}) => {
   const L = Math.round(dist(a, b) * 200) / 200;
-  return <mesh geometry={cap(Math.max(0.01, L), r0, r1)} material={m} position={a} quaternion={qUp(a, b)} castShadow receiveShadow />;
+  const g = cap(Math.max(0.01, L), r0, r1);
+  const q = qUp(a, b);
+  return (
+    <>
+      <mesh geometry={g} material={m} position={a} quaternion={q} castShadow receiveShadow />
+      <mesh geometry={g} material={OUTLINE} position={a} quaternion={q} />
+    </>
+  );
 };
 
 /** the heart crack: a jagged line down through the chest light, with branches. (angle from the front, height 0..1) */
@@ -220,6 +271,7 @@ export const Porcelain: React.FC<{j: J3; root: V3; k: number; f: Fig; id: string
         </React.Fragment>
       ))}
       <mesh geometry={TORSO} material={torsoM} position={tPos} quaternion={q} scale={[b.tr[2], 1, 1]} castShadow receiveShadow />
+      <mesh geometry={TORSO} material={OUTLINE} position={tPos} quaternion={q} scale={[b.tr[2], 1, 1]} />
       {cr > 0 ? (
         <group position={tPos} quaternion={q}>
           {CRACK.flatMap((line, li) => {
@@ -238,6 +290,7 @@ export const Porcelain: React.FC<{j: J3; root: V3; k: number; f: Fig; id: string
         </group>
       ) : null}
       <mesh geometry={SPH} material={body} position={j.head} scale={[b.headR * b.headS[0], b.headR * b.headS[1], b.headR * b.headS[2]]} castShadow receiveShadow />
+      <mesh geometry={SPH} material={OUTLINE} position={j.head} scale={[b.headR * b.headS[0], b.headR * b.headS[1], b.headR * b.headS[2]]} />
       {f.spill !== 0 ? <pointLight position={chestP} color={f.core} intensity={(0.08 + 0.55 * f.energy) * (f.spill ?? 1)} distance={2.6} decay={2} /> : null}
       {children}
     </group>

@@ -2,7 +2,7 @@ import type {V3} from '../nc001-work-smart/kit3d';
 import {clamp, easeInOut, easeOut, lerp, rnd, seg, ss} from '../nc001-work-smart/anim';
 import {add, ANK, HB, mixRig, mul, norm, phone as sitPhone, rigAt, solve3, type Rig} from '../sg003-same-bar/rig3';
 import {BEAT, K, SECONDS} from './grid';
-import {JOG, mixGait, moveRig, phoneR, prone, run, SHC, shift, SPRINT, standR, supine, trip, turn, WALK, type Gait} from './run';
+import {JOG, logPose, mixGait, moveRig, phoneR, prone, run, SHC, shift, SPRINT, standR, supine, trip, turn, WALK, type Gait} from './run';
 
 /**
  * SG008 plan: every character as a function of time → pose (figure-local), where the figure stands in the world,
@@ -167,13 +167,34 @@ const fallOff = (t: number, tTrip: number, frozen: Rig, v0: number, side = 0, o:
     if (dz < lim) dz = lim + 0.03 * Math.max(0, Math.sin((s - sOff) * 18)) * Math.exp(-(s - sOff) * 4);
   }
   const jit = Math.sin(s * 19) * Math.exp(-Math.max(0, s - FALL) * 2.5);
-  // the roll about the body's long axis: face down → side → back → side → face down
-  const k = ((phi % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  const base = k < Math.PI / 2 || k > (3 * Math.PI) / 2 ? prone({z: zp, x: frozen.pel[0] + side * 0.1, spread, jit}) : supine({z: zp, x: frozen.pel[0] + side * 0.1, spread});
-  const rel = k < Math.PI / 2 ? k : k > (3 * Math.PI) / 2 ? k - 2 * Math.PI : k - Math.PI;
-  const axisC: V3 = [base.pel[0], 0.21, base.pel[2] + 0.2];
-  let r = Math.abs(rel) > 1e-3 ? moveRig(base, axisC, [0, 0, 1], -rel * Math.sign(side || 1)) : base;
+  // the roll about the body's long axis: a tucked log rotated by phi, blended out to the final pose as it stops
+  const roll = o.roll ?? 0;
+  const lying = (ang: number) => {
+    const k = ((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    return Math.abs(k - Math.PI) < Math.PI / 2 ? supine({z: zp, x: frozen.pel[0] + side * 0.1, spread}) : prone({z: zp, x: frozen.pel[0] + side * 0.1, spread, jit});
+  };
+  let r: Rig;
+  if (roll > 0 && s >= sOff + uLand) {
+    const w = s - sOff - uLand;
+    const lg = logPose({z: zp, x: frozen.pel[0] + side * 0.1, h: 0.28});
+    const into = easeInOut(clamp(w / 0.2));
+    // blend into the tucked log unrotated (both face down), then turn the whole body
+    const base = mixRig(prone({z: zp, x: frozen.pel[0] + side * 0.1, spread: 1, jit}), lg, into);
+    const rolled = moveRig(base, [lg.pel[0], lg.pel[1], 0], [0, 0, 1], -phi * Math.sign(side || 1));
+    const out = easeInOut(clamp((w - 0.55) / 0.35));
+    r = mixRig(rolled, lying(roll), out);
+  } else r = lying(0);
   r = shift(r, [0, dy, dz]);
+  // on the floor, nothing goes through it: lift the body by however far its lowest part sinks
+  if (s >= sOff + uLand) {
+    const j = solve3(r);
+    const low = Math.min(
+      j.head[1] - HB.headR,
+      ...[0, 1].flatMap((i) => [j.el[i][1] - HB.ar[1], j.hd[i][1] - HB.ar[2], j.kn[i][1] - HB.lr[1], j.ft[i][1] - HB.lr[2], j.sh[i][1] - HB.ar[0]]),
+    );
+    const floorY = -DROP + 0.004;
+    if (low < floorY) r = shift(r, [0, floorY - low, 0]);
+  }
   // legs hanging over the roller: pivot about the rear edge (feet go down, the front stays on the belt)
   if (droop > 0) r = moveRig(r, [0, dy, EDGE], [1, 0, 0], -droop);
   return {rig: r, spent, off: dy};
@@ -291,7 +312,7 @@ const heartbroken = (t: number): St => {
     boardHot = 1;
   } else if (t >= K.run + 0.4) {
     const n = lerp(18, 99, Math.pow(seg(t, K.run + 0.4, K.err), 1.6));
-    board = t >= K.wave ? (blink(t, 7) && t < K.wave + 1.2 ? 'ERR' : '') : t >= K.err ? (t < K.err + 0.9 || blink(t, 3) ? 'ERR' : '') : display(n);
+    board = t >= K.wave ? (t < K.wave + 1.4 || blink(t, 2) ? 'ERR' : '') : t >= K.err ? (t < K.err + 0.9 || blink(t, 3) ? 'ERR' : '') : display(n);
     boardHot = clamp(seg(t, K.run, K.err));
   }
   return {rig, root, core, energy, crack, fire, spent: 0, belt, board, boardHot, on: t < K.next, phone};
@@ -328,8 +349,8 @@ const discipline = (t: number): St => {
   const belt = at(tr.belt, t);
   let root: V3 = [TX(1), DECK, 0];
   let rig: Rig;
-  const towel = true;
-  let held = false;
+  const towel = false;
+  const held = false;
   if (t < K.discOff || t >= K.next) {
     rig = discRun(t);
   } else {
@@ -356,19 +377,27 @@ const discipline = (t: number): St => {
       ],
     };
     const sh = shcOf(pose);
-    const towelHands: Rig = {
+    // a wipe of the forehead with the back of the right hand, then arms crossed, watching Heartbroken
+    const crossed: Rig = {
       ...pose,
-      hand: [add(sh, [-0.1, -0.21, 0.14]), add(sh, [0.105, -0.17, 0.14])],
+      hand: [add(sh, [0.13, -0.2, 0.17]), add(sh, [-0.13, -0.16, 0.21])],
       elbow: [
-        [-1, -0.7, 0.1],
-        [1, -0.7, 0.1],
+        [-1, -0.5, 0.15],
+        [1, -0.5, 0.15],
       ],
     };
     const ang = -0.95 * easeInOut(clamp((s - 0.25) / 0.55));
-    // both hands up to the towel ends
-    rig = mixRig(pose, towelHands, easeInOut(clamp((s - 0.3) / 0.4)));
+    rig = mixRig(pose, crossed, easeInOut(clamp((s - 0.85) / 0.5)));
+    const wUp = clamp((s - 0.1) / 0.35);
+    const wDown = clamp((s - 0.52) / 0.3);
+    const wipe = easeInOut(wUp) * (1 - easeInOut(wDown));
+    if (wipe > 0) {
+      const head = solve3(rig).head;
+      // the hand travels in an arc out in front of the chest, never folding against the shoulder
+      const arc = 0.28 * Math.sin(Math.PI * (wDown > 0 ? 1 - wDown : wUp));
+      rig = withHand(rig, 1, add(head, [0.05 - 0.1 * clamp((s - 0.3) / 0.25), 0.06 - 0.3 * (1 - wipe), 0.2 + arc]), [1, -0.2, -0.4], wipe);
+    }
     rig = turn(rig, ang);
-    held = s > 0.55;
     const nodT = t - K.nod;
     const nod = nodT > 0 && nodT < 0.7 ? Math.sin((nodT / 0.7) * Math.PI) : 0;
     rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0, -0.05 * nod, 0.045 * nod])};

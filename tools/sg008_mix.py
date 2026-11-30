@@ -57,15 +57,14 @@ EV = [
 # the music: the track up to its dead stop, then the same two bars again, muffled (next door, the next morning), fading out
 CUT = 19.98
 BACK = CUT - 8 * BEAT  # two bars earlier: same place in the bar
-args = ['ffmpeg', '-v', 'error', '-y', '-i', music]
+args = ['ffmpeg', '-v', 'error', '-y', '-i', music, '-i', music]
 parts = [
-    '[0:a]aresample=48000,asplit=2[ma][mb]',
-    '[ma]atrim=0:%.3f,asetpts=PTS-STARTPTS[m1]' % CUT,
-    '[mb]atrim=%.3f:%.3f,asetpts=PTS-STARTPTS,lowpass=f=650,lowpass=f=900,volume=-3dB,afade=t=out:st=1.6:d=%.3f[m2]' % (BACK, BACK + (SECONDS - CUT), SECONDS - CUT - 1.7),
+    '[0:a]aresample=48000,atrim=0:%.3f,asetpts=PTS-STARTPTS[m1]' % CUT,
+    '[1:a]aresample=48000,atrim=%.3f:%.3f,asetpts=PTS-STARTPTS,lowpass=f=650,lowpass=f=900,volume=-3dB,afade=t=out:st=1.6:d=%.3f[m2]' % (BACK, BACK + (SECONDS - CUT), SECONDS - CUT - 1.7),
     '[m1][m2]acrossfade=d=0.03:c1=tri:c2=tri,apad=whole_dur=%.3f[m]' % SECONDS,
 ]
 labels = ['[m]']
-for n, (f, t, g, ln, fo) in enumerate(EV, start=1):
+for n, (f, t, g, ln, fo) in enumerate(EV, start=2):
     loop = ln is not None and f in ('hum', 'fireloop', 'sparks')
     if loop:
         args += ['-stream_loop', '-1']

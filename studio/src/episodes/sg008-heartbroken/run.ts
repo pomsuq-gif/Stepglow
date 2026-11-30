@@ -220,8 +220,8 @@ export const prone = (o: {z?: number; x?: number; y?: number; spread?: number; a
     head: [0.02, 0.0, 0],
     hand: [add(shc, [-0.3 * sp - 0.05 * j, -0.12 - y0 * 0 + 0.0, 0.3 * ar]), add(shc, [0.32 * sp + 0.04 * j, -0.12, 0.22 * ar + 0.05 * j])],
     elbow: [
-      [-1, 1, 0],
-      [1, 1, 0],
+      [-1, 0.2, -0.35],
+      [1, 0.2, -0.35],
     ],
     foot: [
       [x - 0.12 * sp, y0 + ANK + 0.012, z - 0.94],
@@ -230,6 +230,35 @@ export const prone = (o: {z?: number; x?: number; y?: number; spread?: number; a
     knee: [
       [-0.6, -0.4, 0],
       [0.6, -0.4, 0],
+    ],
+  };
+};
+
+/** rolling along the floor like a log: body level at the height of its own radius, arms tucked on the chest, legs together */
+export const logPose = (o: {z?: number; x?: number; h?: number} = {}): Rig => {
+  const z = o.z ?? 0;
+  const x = o.x ?? 0;
+  const h = o.h ?? 0.21;
+  const pel: V3 = [x, h, z - 0.24];
+  const up: V3 = [0, 0, 1];
+  const shc = add(pel, mul(up, SHC));
+  return {
+    pel,
+    up,
+    fwd: [0, -1, 0],
+    head: [0, 0, 0],
+    hand: [add(shc, [-0.05, -0.1, -0.2]), add(shc, [0.05, -0.1, -0.19])],
+    elbow: [
+      [-1, 0, -0.35],
+      [1, 0, -0.35],
+    ],
+    foot: [
+      [x - 0.06, h - 0.02, z - 0.95],
+      [x + 0.06, h - 0.02, z - 0.95],
+    ],
+    knee: [
+      [-0.1, -1, 0],
+      [0.1, -1, 0],
     ],
   };
 };
@@ -250,8 +279,8 @@ export const supine = (o: {z?: number; x?: number; y?: number; spread?: number} 
     head: [0, 0.01, 0],
     hand: [add(shc, [-0.42 * sp, -0.15, -0.08]), add(shc, [0.44 * sp, -0.15, 0.02])],
     elbow: [
-      [-0.3, 1, 0],
-      [0.3, 1, 0],
+      [-1, -0.2, -0.35],
+      [1, -0.2, -0.35],
     ],
     foot: [
       [x - 0.16 * sp, y0 + ANK + 0.01, z - 0.86],

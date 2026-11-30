@@ -27,9 +27,9 @@ export const SHOTS: Shot[] = [
   // the row, high and long: all five stacked, Heartbroken nearest with his phone
   {from: 0, to: K.up12, a: c({cx: -2.2, cy: 1.0, cz: 0.2, viewH: 5.0, yaw: 68, pitch: 18, fov: 30}), b: c({cx: -2.0, cy: 1.05, cz: 0.2, viewH: 4.6, yaw: 66, pitch: 17, fov: 30})},
   // Motivation in profile from his open side: he runs right, the belt throws him left, into the plates
-  {from: K.up12, to: K.cutTal, a: c({cx: TX(4), cy: 1.0, cz: -0.25, viewH: 3.0, yaw: -88, pitch: 6, fov: 50}), b: c({cx: TX(4), cy: 0.72, cz: -1.75, viewH: 4.3, yaw: -78, pitch: 12, fov: 56})},
+  {from: K.up12, to: K.cutTal, a: c({cx: TX(4), cy: 1.0, cz: -0.25, viewH: 3.0, yaw: -88, pitch: 6, fov: 50}), b: c({cx: TX(4), cy: 0.7, cz: -2.3, viewH: 4.6, yaw: -76, pitch: 14, fov: 56})},
   // Talent over the shoulder, high: the feed on his phone while he runs; he steps off and wanders back
-  {from: K.cutTal, to: K.cutEgo, a: c({cx: TX(3) + 0.06, cy: 1.32, cz: 0.22, viewH: 2.0, yaw: -150, pitch: 28, fov: 40}), b: c({cx: TX(3) + 0.4, cy: 1.0, cz: -0.4, viewH: 3.6, yaw: -148, pitch: 20, fov: 44})},
+  {from: K.cutTal, to: K.cutEgo, a: c({cx: TX(3) + 0.05, cy: 1.35, cz: 0.2, viewH: 1.9, yaw: -38, pitch: 18, fov: 36}), b: c({cx: TX(3) + 0.35, cy: 1.05, cz: -0.4, viewH: 3.5, yaw: -30, pitch: 20, fov: 40})},
   // Ego and his ring light, high front-right: the taps, the flex
   {from: K.cutEgo, to: K.egoTrip + 0.12, a: c({cx: TX(2), cy: 1.3, cz: 0.3, viewH: 2.7, yaw: 40, pitch: 22, fov: 36}), b: c({cx: TX(2) - 0.05, cy: 1.25, cz: 0.2, viewH: 2.4, yaw: 34, pitch: 20, fov: 36})},
   // ...and the belt wins: high and wide, he is launched back across the floor
