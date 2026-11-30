@@ -126,10 +126,10 @@ export const run = (ph: number, g: Gait): Rig => {
     const a = Math.cos(2 * Math.PI * (f - D * 0.8));
     const sw = g.arm * a;
     const fl = g.flail;
-    const wind = Math.sin(2 * Math.PI * ph * 1.5 + i * 1.7);
+    const wind = Math.sin(2 * Math.PI * ph * 0.7 + i * 1.7);
     const hx = s * (0.19 - 0.04 * Math.max(0, sw)) + s * fl * (0.25 + 0.1 * wind);
     const hy = -0.36 + 0.13 * Math.max(0, sw) + 0.03 * Math.min(0, sw) + fl * (0.35 + 0.25 * wind);
-    const hz = 0.07 + 0.24 * sw + fl * 0.12 * Math.cos(2 * Math.PI * ph * 1.5 + i);
+    const hz = 0.07 + 0.24 * sw * (1 - 0.5 * fl) + fl * 0.12 * Math.cos(2 * Math.PI * ph * 0.7 + i);
     return add(shc, [hx, hy, hz]);
   };
   return {
@@ -139,8 +139,8 @@ export const run = (ph: number, g: Gait): Rig => {
     head: g.head,
     hand: [hand(0), hand(1)],
     elbow: [
-      [-0.35 - g.flail, -0.3, -1 + g.flail],
-      [0.35 + g.flail, -0.3, -1 + g.flail],
+      [-0.35 - 0.5 * g.flail, -0.3, -1 + 0.4 * g.flail],
+      [0.35 + 0.5 * g.flail, -0.3, -1 + 0.4 * g.flail],
     ],
     foot: [feet[0][0], feet[1][0]],
     knee: [
@@ -224,12 +224,12 @@ export const prone = (o: {z?: number; x?: number; y?: number; spread?: number; a
       [1, 1, 0],
     ],
     foot: [
-      [x - 0.12 * sp, y0 + ANK + 0.005, z - 0.9],
-      [x + 0.15 * sp, y0 + ANK + 0.005, z - 0.88 + 0.03 * j],
+      [x - 0.12 * sp, y0 + ANK + 0.012, z - 0.94],
+      [x + 0.15 * sp, y0 + ANK + 0.012, z - 0.93 + 0.03 * j],
     ],
     knee: [
-      [-0.2, -1, 0],
-      [0.2, -1, 0],
+      [-0.6, -0.4, 0],
+      [0.6, -0.4, 0],
     ],
   };
 };
@@ -241,7 +241,7 @@ export const prone = (o: {z?: number; x?: number; y?: number; spread?: number; a
 export const trip = (from: Rig, k: number): Rig => {
   const fz = Math.max(from.foot[0][2], from.foot[1][2]);
   const pivot: V3 = [from.pel[0], ANK, fz];
-  const a = 1.25 * Math.pow(clamp(k / 0.75), 1.8);
+  const a = 1.0 * Math.pow(clamp(k / 0.7), 1.7);
   // arms thrown out in front, knees giving way
   const sh = add(from.pel, mul(from.up, SHC));
   const thrown: Rig = {
@@ -253,6 +253,6 @@ export const trip = (from: Rig, k: number): Rig => {
     ],
   };
   const tilted = moveRig(mixRig(from, thrown, clamp(k * 2.5)), pivot, [1, 0, 0], a);
-  const flat = prone({z: from.pel[2] + 0.55, x: from.pel[0]});
-  return mixRig(tilted, flat, easeInOut(clamp((k - 0.55) / 0.45)));
+  const flat = prone({z: from.pel[2] + 0.38, x: from.pel[0]});
+  return mixRig(tilted, flat, easeInOut(clamp((k - 0.4) / 0.6)));
 };
