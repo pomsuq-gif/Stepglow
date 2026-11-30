@@ -1,46 +1,51 @@
 /**
  * SG008 timing. Everything is placed on the music grid: beat(0) is the drop (Heartbroken ignites).
  *
- * Music: our own track (ElevenLabs Music, take A of four, `public/sg008/music.m4a`), 130.0 BPM. Spectral flux fitted to
- * one grid: beat 0.4614 s, downbeats at −0.0165 + 4k·beat. The take had an 8-bar intro; bars 2–3 are cut out
- * (3.6912 s, crossfade 10 ms) so the drop lands at 11.06 s. After the cut: hits at 0.1 / 3.70 / 7.38, gated build-up
- * 9.3–11.0, drop 11.06, a two-beat break 13.9–14.74, second wave 14.74–17.5, the drums stop at beat(14) = 17.52,
- * then a quiet tail that fades out by ~21.5 s.
+ * Music: the track of the SG004 reference «A Hurted Ego Is Unbeatable» (owner's file; `public/sg008/music.m4a`,
+ * local only like every reference track). 115.5 BPM: beat 0.51954 s, drop = beat(0) = 12.567 s, eighths from 0.358 s.
+ * Bass from the first frame; the energy sinks 10–12.5 s with gated "stutters" on the eighths (gaps at 10.9, 11.2,
+ * 11.45, 11.7, 11.95, 12.2, 12.5); the drop; a short dip at 16.5; the track stops dead at 20.0 s.
+ * The reference's own accents (its eliminations) fall on beat(−16) 4.25, beat(−10) 7.37, beat(−4) 10.49 — our falls go there.
+ * After the music stops: the morning epilogue in near silence (ambience, the phone).
  */
-export const BEAT = 0.4614;
-export const DROP = 11.059;
+export const BEAT = 0.51954;
+export const DROP = 12.567;
 export const beat = (k: number) => DROP + k * BEAT;
-export const SECONDS = 21.65;
+export const MUSIC_END = 20.0;
+export const SECONDS = 24.0;
 
 /** a hit that jumps to 1 at time h and dies away (camera punches, flashes) */
 export const hit = (t: number, h: number, decay = 7) => (t < h ? 0 : Math.exp(-(t - h) * decay));
 export const hits = (t: number, times: number[], decay = 7) => times.reduce((m, h) => Math.max(m, hit(t, h, decay)), 0);
 export const shake = (t: number, a: number) => [Math.sin(t * 61) * a + Math.sin(t * 37) * a * 0.6, Math.cos(t * 53) * a * 0.8] as const;
 
+/** the gated stutters before the drop (music gaps) */
+export const STUTTERS = [10.9, 11.2, 11.45, 11.7, 11.95, 12.2, 12.5];
+
 const B = beat;
 export const K = {
-  crack: B(-23), // 0.45: the message lands, the chest light cracks
+  crack: B(-23), // 0.62: the message lands, the chest light cracks
   names: B(-22.5),
-  up12: B(-20), // 1.83 (downbeat): beep, speed up
-  motTrip: B(-18.5), // 2.52: Motivation can't keep up and goes down on the belt
-  cutTal: B(-16), // 3.68 (hit): Talent, already scrolling while he runs
-  talStep: B(-14.75), // feet onto the side rails, then off and away
-  cutEgo: B(-13), // 5.06: Ego and his ring light
-  egoPlus: [B(-12.5), B(-12), B(-11.5)] as number[], // + + + for the camera
-  egoTrip: B(-9.75), // 6.56: down on the belt; he hits the floor on the 7.38 hit
-  cutHB: B(-7.5), // 7.60: Heartbroken, slow push
-  hbLook: B(-5), // 8.75: looks up from the phone
-  hush: B(-1.5), // the gated build-up: heartbeat
-  drop: B(0), // 11.06: throws the phone, the crack ignites
+  up12: B(-20), // 2.18: beep, speed up
+  motTrip: B(-17.5), // 3.48: Motivation goes down on the belt; he hits the floor on beat(−16) = 4.25
+  cutTal: B(-15), // 4.77: Talent, scrolling while he runs
+  talStep: B(-11.5), // 6.59: onto the side rails; off on beat(−10) = 7.37
+  cutEgo: B(-9.5), // 7.63: Ego and his ring light
+  egoPlus: [B(-9), B(-8.5), B(-8)] as number[], // + + + for the camera
+  egoTrip: B(-5.5), // 9.71: down on the belt; he hits the floor on beat(−4) = 10.49
+  cutHB: B(-3.5), // 10.75: Heartbroken, slow push
+  hbLook: B(-2.5), // 11.27: looks up from the phone (the stutters start)
+  hush: B(-2.5),
+  drop: B(0), // 12.57: throws the phone, the crack ignites
   max: B(0.5), // fist on MAX
   run: B(0.75), // the belt takes off
-  err: B(6), // 13.83: the break: the board gives up
-  wave: B(8), // 14.75: second wave, the fire doubles
-  watch: B(8.5), // Discipline's watch beeps
-  discOff: B(10.5), // steps off, towel
-  nod: B(11.5),
-  never: B(9.5), // 15.44: "Never underestimate a heartbroken man."
-  next: B(14), // 17.52: the drums stop: next day
-  ping: B(17), // 18.9: the phone on the floor lights up: "Can we talk?"
-  which: B(19), // 19.83: "Which one are you?"
+  err: B(4), // 14.65: the board gives up
+  watch: B(4.5), // 14.90: Discipline's watch beeps
+  discOff: B(6), // 15.68: steps off, towel
+  nod: B(7), // 16.20
+  never: B(7.5), // 16.46 (the dip): "Never underestimate a heartbroken man."
+  wave: B(8), // 16.72: second wave, the fire doubles
+  next: MUSIC_END, // 20.0: the music stops dead: next day
+  ping: MUSIC_END + 1.3, // the phone on the floor lights up: "Can we talk?"
+  which: MUSIC_END + 2.1, // "Which one are you?"
 };

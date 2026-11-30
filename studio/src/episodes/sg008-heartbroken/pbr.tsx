@@ -115,7 +115,7 @@ type CoreU = {uCore: {value: THREE.Color}; uCoreAmt: {value: number}; uCoreY: {v
 
 /** glossy porcelain; with core set, a light inside it that shows through the glaze */
 const makeBody = (color: string, core: boolean) => {
-  const m = new THREE.MeshPhysicalMaterial({color, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.35, sheenColor: new THREE.Color('#d8e6ff'), sheenRoughness: 0.5});
+  const m = new THREE.MeshPhysicalMaterial({color, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.16, sheen: 0.2, sheenColor: new THREE.Color('#c8d8f0'), sheenRoughness: 0.6});
   if (core) {
     const u: CoreU = {uCore: {value: new THREE.Color('#ffffff')}, uCoreAmt: {value: 0}, uCoreY: {value: HB.torso * 0.52}, uCoreR: {value: 0.12}};
     m.userData.u = u;
@@ -131,8 +131,8 @@ const makeBody = (color: string, core: boolean) => {
             float cd = (vObj.y - uCoreY) / uCoreR;
             float ndv = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
             float gl = exp(-cd * cd) * pow(ndv, 1.3) * uCoreAmt;
-            diffuseColor.rgb = mix(diffuseColor.rgb, uCore, clamp(gl, 0.0, 1.0) * 0.55);
-            totalEmissiveRadiance += uCore * gl * 2.4;
+            diffuseColor.rgb = mix(diffuseColor.rgb, uCore, clamp(gl, 0.0, 1.0) * 0.6);
+            totalEmissiveRadiance += uCore * gl * 1.25;
           }`,
         );
     };
@@ -187,7 +187,7 @@ export type Fig = {
 export const Porcelain: React.FC<{j: J3; root: V3; k: number; f: Fig; id: string; children?: React.ReactNode}> = ({j, root, k, f, id, children}) => {
   const b = HB;
   const sp = clamp(f.spent ?? 0);
-  const col = new THREE.Color('#f3f5fa').lerp(new THREE.Color('#9aa2b4'), sp * 0.7);
+  const col = new THREE.Color('#d9dee8').lerp(new THREE.Color('#7d8598'), sp * 0.7);
   const body = useMemo(() => makeBody('#f3f5fa', false), []);
   const torsoM = useMemo(() => makeBody('#f3f5fa', true), []);
   useEffect(
@@ -238,7 +238,7 @@ export const Porcelain: React.FC<{j: J3; root: V3; k: number; f: Fig; id: string
         </group>
       ) : null}
       <mesh geometry={SPH} material={body} position={j.head} scale={[b.headR * b.headS[0], b.headR * b.headS[1], b.headR * b.headS[2]]} castShadow receiveShadow />
-      <pointLight position={chestP} color={f.core} intensity={(0.15 + 1.1 * f.energy) * (f.spill ?? 1)} distance={3.2} decay={2} />
+      {f.spill !== 0 ? <pointLight position={chestP} color={f.core} intensity={(0.08 + 0.55 * f.energy) * (f.spill ?? 1)} distance={2.6} decay={2} /> : null}
       {children}
     </group>
   );

@@ -94,17 +94,22 @@ export const BodyFire: React.FC<{t: number; j: J3; root: V3; k: number; amt: num
   const tilt = -0.35 * lean;
   return (
     <>
-      {/* the heart: three big sheets out of the crack */}
-      {[0, 1, 2].map((i) => (
-        <Flame key={`c${i}`} p={add(chest, [(i - 1) * 0.05, -0.05, 0.02])} w={0.36 + 0.12 * amt} h={(0.55 + 0.35 * amt) * (i === 1 ? 1.15 : 0.85)} t={t * (1 + 0.1 * i)} seed={11 + i * 7} a={clamp(amt) * 0.9} tilt={tilt + (i - 1) * 0.15} />
-      ))}
-      {/* licking off the limbs */}
-      {segs.map(([a, b], i) => {
-        const u = fract(t * 0.8 + rnd(i));
-        const p: V3 = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
-        return <Flame key={`l${i}`} p={p} w={0.16 + 0.08 * amt} h={0.3 + 0.25 * amt} t={t * 1.3} seed={31 + i * 5} a={clamp(amt) * 0.55} tilt={tilt} />;
+      {/* the heart: a cluster of soft sheets out of the crack, flickering in size */}
+      {Array.from({length: 6}, (_, i) => {
+        const fl = 0.75 + 0.35 * Math.sin(t * (9 + i * 1.7) + i * 2.1);
+        const off: V3 = [(rnd(i + 40) - 0.5) * 0.14, (rnd(i + 41) - 0.5) * 0.16 - 0.04, 0.02 + 0.02 * i];
+        return <Flame key={`c${i}`} p={add(chest, off)} w={(0.34 + 0.16 * rnd(i + 42)) * (0.8 + 0.3 * amt)} h={(0.38 + 0.22 * rnd(i + 43)) * (0.8 + 0.45 * amt) * fl} t={t * (1 + 0.13 * i)} seed={11 + i * 7} a={clamp(amt) * 0.42} tilt={tilt + (rnd(i + 44) - 0.5) * 0.5} colors={i % 2 ? FIRE_PINK : FIRE_HOT} />;
       })}
-      <Flame p={add(head, [0, 0.05, 0])} w={0.3} h={0.45 * amt} t={t * 1.2} seed={77} a={clamp(amt) * 0.6} tilt={tilt} />
+      {/* licking off the body and limbs: several small soft tongues per bone */}
+      {segs.flatMap(([a, b], i) =>
+        [0, 1, 2].map((n) => {
+          const u = fract(t * (0.5 + 0.2 * n) + rnd(i * 3 + n));
+          const p: V3 = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+          const fl = 0.7 + 0.4 * Math.sin(t * (11 + n * 3) + i);
+          return <Flame key={`l${i}-${n}`} p={p} w={(0.14 + 0.06 * amt) * fl} h={(0.22 + 0.16 * amt) * fl} t={t * 1.3 + n} seed={31 + i * 5 + n * 17} a={clamp(amt) * 0.32} tilt={tilt} colors={n === 1 ? FIRE_HOT : FIRE_PINK} />;
+        }),
+      )}
+      <Flame p={add(head, [0, 0.02, 0])} w={0.34} h={0.32 * amt} t={t * 1.2} seed={77} a={clamp(amt) * 0.35} tilt={tilt} />
       {/* embers flying off backwards */}
       {Array.from({length: 22}, (_, i) => {
         const life = 0.7 + 0.5 * rnd(i + 3);
@@ -113,7 +118,8 @@ export const BodyFire: React.FC<{t: number; j: J3; root: V3; k: number; amt: num
         const p: V3 = [s0[0] + (rnd(i + 5) - 0.5) * 0.2, s0[1] + ph * (0.6 + 0.6 * rnd(i + 7)), s0[2] - ph * (0.4 + 1.2 * lean) + (rnd(i + 9) - 0.5) * 0.2];
         return <Spark key={`e${i}`} p={p} w={0.035 * (1 - ph) + 0.01} color={i % 3 ? '#ff7a8a' : '#fff0c0'} a={1.2 * (1 - ph) * clamp(amt)} />;
       })}
-      <Spark p={chest} w={1.4 + 0.6 * amt} color="#ff2a50" a={0.35 * clamp(amt)} pw={2.6} />
+      <Spark p={chest} w={1.6 + 0.6 * amt} color="#ff2a50" a={0.28 * clamp(amt)} pw={2.6} />
+      <Spark p={add(chest, [0, 0.25, 0])} w={2.4 + 0.8 * amt} h={3.2} color="#ff3a6a" a={0.12 * clamp(amt)} pw={1.8} />
     </>
   );
 };

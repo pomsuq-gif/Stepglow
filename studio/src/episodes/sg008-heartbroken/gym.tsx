@@ -241,25 +241,25 @@ const Treadmill: React.FC<{x: number; belt: number; board: string; color: string
       {/* uprights, handrails */}
       {[-1, 1].map((s) => (
         <React.Fragment key={s}>
-          <Seg a={[s * 0.38, 0.28, 0.98]} b={[s * 0.35, 1.08, 0.68]} r={0.03} m={frame} />
-          <Seg a={[s * 0.36, 1.04, 0.66]} b={[s * 0.38, 1.0, 0.22]} r={0.019} m={alu} />
-          <Seg a={[s * 0.38, 1.0, 0.22]} b={[s * 0.38, 0.88, 0.16]} r={0.019} m={alu} />
+          <Seg a={[s * 0.38, 0.28, 0.98]} b={[s * 0.35, 1.0, 0.7]} r={0.03} m={frame} />
+          <Seg a={[s * 0.36, 0.97, 0.68]} b={[s * 0.38, 0.94, 0.24]} r={0.019} m={alu} />
+          <Seg a={[s * 0.38, 0.94, 0.24]} b={[s * 0.38, 0.84, 0.18]} r={0.019} m={alu} />
         </React.Fragment>
       ))}
       {/* console with the speed board facing the room */}
-      <group position={[0, 1.14, 0.64]} rotation={[ry, 0, 0]}>
-        <Bx p={[0, 0, 0]} s={[0.72, 0.3, 0.08]} m={dark} />
+      <group position={[0, 1.07, 0.66]} rotation={[ry, 0, 0]}>
+        <Bx p={[0, 0, 0]} s={[0.72, 0.26, 0.08]} m={dark} />
         <mesh position={[0, 0.0, 0.0405]} material={disp}>
           <planeGeometry args={[0.52, 0.17]} />
         </mesh>
-        <mesh position={[0, -0.135, 0.0405]} material={glowM(dispCol, 1.6)}>
+        <mesh position={[0, -0.118, 0.0405]} material={glowM(dispCol, 1.6)}>
           <planeGeometry args={[0.64, 0.012]} />
         </mesh>
         {/* buttons on the top edge, toward the runner: + and the big MAX */}
-        <mesh position={[0.2, 0.152, -0.01]} material={std('#e8ecf4', 0.4)}>
+        <mesh position={[0.2, 0.132, -0.01]} material={std('#e8ecf4', 0.4)}>
           <cylinderGeometry args={[0.025, 0.025, 0.015, 16]} />
         </mesh>
-        <mesh position={[0.06, 0.155, -0.01]} material={glowM('#ff2a3a', hot > 0 ? 2.2 : 1.1)}>
+        <mesh position={[0.06, 0.135, -0.01]} material={glowM('#ff2a3a', hot > 0 ? 2.2 : 1.1)}>
           <cylinderGeometry args={[0.04, 0.04, 0.02, 20]} />
         </mesh>
       </group>
@@ -277,12 +277,12 @@ const Room: React.FC<{morning: number}> = ({morning}) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(14, 10);
     t.needsUpdate = true;
-    return new THREE.MeshPhysicalMaterial({map: t, roughness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.35});
+    return new THREE.MeshStandardMaterial({map: t, roughness: 0.55, metalness: 0.05});
   });
   const night = P('cityN', () => new THREE.MeshBasicMaterial({map: canvasTex('cityN', 2048, 1024, cityDraw(false)), toneMapped: false, fog: false}));
   const dawn = P('cityD', () => new THREE.MeshBasicMaterial({map: canvasTex('cityD', 2048, 1024, cityDraw(true)), toneMapped: false, transparent: true, fog: false}));
   (dawn as THREE.MeshBasicMaterial).opacity = morning;
-  (night as THREE.MeshBasicMaterial).color.setScalar(1 - 0.3 * morning);
+  (night as THREE.MeshBasicMaterial).color.setScalar(1 - morning);
   const wall = std('#0f1116', 0.8);
   const mull = std('#15181e', 0.4, 0.6);
   return (
@@ -363,7 +363,7 @@ const RingLight: React.FC<{t: number; knocked: number}> = ({t, knocked}) => {
       <mesh position={[0, 1.67, 0.007]} material={glowM('#ff2020', Math.sin(t * 6) > 0 ? 3 : 0.4)}>
         <circleGeometry args={[0.008, 12]} />
       </mesh>
-      <pointLight position={[0, 1.62, -0.15]} color="#fff4ea" intensity={2.4} distance={3.5} decay={2} />
+      <pointLight position={[0, 1.62, -0.15]} color="#fff4ea" intensity={0.9} distance={3.0} decay={2} />
     </group>
   );
 };
@@ -391,7 +391,6 @@ const Phone: React.FC<{p: V3; rot?: V3; kind: 'msg' | 'ping' | 'feed'; lit: numb
           <Seg a={[0.02, -0.01, 0.0062]} b={[0.034, 0.03, 0.0062]} r={0.001} m={glowM('#ffffff', 1.2)} cast={false} />
         </>
       ) : null}
-      {lit > 0.05 ? <pointLight position={[0, 0, 0.08]} color={kind === 'feed' ? '#ff8ac0' : '#b8ccff'} intensity={0.25 * lit} distance={0.9} decay={2} /> : <pointLight intensity={0} />}
     </group>
   );
 };
@@ -427,14 +426,16 @@ const Lights: React.FC<{morning: number; t: number}> = ({morning, t}) => {
   void t;
   return (
     <>
-      {[0, 1, 2, 3, 4].map((i) => {
+      {/* three keys over the near treadmills (Heartbroken's casts the shadow), one wide key over the far two */}
+      {[0, 1, 2, 3].map((i) => {
         const tg = tgts[i];
-        tg.position.set(TX(i), 0.9, 0.1);
+        const x = i < 3 ? TX(i) : (TX(3) + TX(4)) / 2;
+        tg.position.set(x, 0.9, 0.1);
         tg.updateMatrixWorld();
         return (
           <React.Fragment key={i}>
             <primitive object={tg} />
-            <spotLight position={[TX(i) + 0.4, 4.0, 1.9]} target={tg} color="#ffe9d6" intensity={night * 9 + morning * 3} angle={0.42} penumbra={0.75} decay={0} castShadow={i < 3} shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-0.0004} shadow-radius={5} />
+            <spotLight position={[x + 0.4, 4.0, 1.9]} target={tg} color="#ffe9d6" intensity={night * 2.6 + morning * 1.2} angle={i < 3 ? 0.42 : 0.62} penumbra={0.75} decay={0} castShadow={i === 0} shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-0.0004} shadow-radius={5} />
           </React.Fragment>
         );
       })}
@@ -444,7 +445,7 @@ const Lights: React.FC<{morning: number; t: number}> = ({morning, t}) => {
         tgts[5].updateMatrixWorld();
         return <primitive object={tgts[5]} />;
       })()}
-      <directionalLight position={[-4, 6.5, -11]} target={tgts[5]} color={morning > 0.5 ? '#ffd2a8' : '#8fb0ff'} intensity={night * 2.2 + morning * 3.4} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-left={-8} shadow-camera-right={6} shadow-camera-top={5} shadow-camera-bottom={-3} shadow-bias={-0.0005} />
+      <directionalLight position={[-4, 6.5, -11]} target={tgts[5]} color={morning > 0.5 ? '#ffd2a8' : '#8fb0ff'} intensity={night * 1.3 + morning * 2.4} castShadow shadow-mapSize-width={1536} shadow-mapSize-height={1536} shadow-camera-left={-8} shadow-camera-right={6} shadow-camera-top={5} shadow-camera-bottom={-3} shadow-bias={-0.0005} />
       <hemisphereLight args={[morning > 0.5 ? '#9ab4e0' : '#3a4a70', '#0a0a0e', 0.35 + 0.6 * morning]} />
     </>
   );
@@ -468,7 +469,7 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
         const root = s.root;
         return (
           <React.Fragment key={i}>
-            <Porcelain j={j} root={root} k={K3} f={{core: s.core, energy: s.energy, crack: s.crack, spent: s.spent, crackColor: '#ff3a5a'}} id={`f${i}`} />
+            <Porcelain j={j} root={root} k={K3} f={{core: s.core, energy: s.energy, crack: s.crack, spent: s.spent, crackColor: '#ff3a5a', spill: i < 3 ? 1 : 0}} id={`f${i}`} />
             {s.fire > 0 ? <BodyFire t={t} j={j} root={root} k={K3} amt={s.fire} lean={i === 0 && t > K.run ? 1 : 0} /> : null}
             {s.phone ? <Phone p={add(root, mul(s.phone.p, K3))} rot={s.phone.q?.[0] ?? [-1.0, 0, 0]} kind={i === 0 ? 'msg' : 'feed'} lit={s.phone.lit} /> : null}
             {s.crown ? <Crown p={add(root, mul(s.crown, K3))} spin={t > K.egoTrip ? (t - K.egoTrip) * 9 : 0} /> : null}
@@ -499,7 +500,7 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
 
 const towelM = () => std('#e8eef8', 0.9);
 const TowelRail: React.FC = () => (
-  <group position={[TX(1) + 0.38, 1.0, 0.34]}>
+  <group position={[TX(1) + 0.38, 0.94, 0.36]}>
     <Bx p={[0, -0.12, 0]} s={[0.035, 0.26, 0.2]} m={towelM()} />
   </group>
 );

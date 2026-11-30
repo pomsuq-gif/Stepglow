@@ -15,10 +15,10 @@ export const DECK = 0.2;
 export const TX = (i: number) => -GAP * i;
 /** deck ends (world z, from the treadmill centre) and the console */
 export const DECK_Z: [number, number] = [-0.85, 0.85];
-export const CONSOLE: V3 = [0, 1.14, 0.62];
+export const CONSOLE: V3 = [0, 1.07, 0.66];
 /** buttons, world offsets from the treadmill centre */
-export const BTN_PLUS: V3 = [0.2, 1.255, 0.565];
-export const BTN_MAX: V3 = [0.06, 1.255, 0.565];
+export const BTN_PLUS: V3 = [0.2, 1.19, 0.6];
+export const BTN_MAX: V3 = [0.06, 1.19, 0.6];
 /** a world point (relative to treadmill i) → figure-local of the runner on it */
 export const toLocal = (p: V3): V3 => [p[0] / K3, (p[1] - DECK) / K3, p[2] / K3];
 
@@ -85,8 +85,9 @@ const EDGE = (DECK_Z[0] + 0.05) / K3; // local z of the rear end
  * the runner trips at tTrip; frozen = his pose that moment; v = belt speed (world m/s).
  * Returns the pose (local) and how far below the deck he is (local y).
  */
-const fallOff = (t: number, tTrip: number, frozen: Rig, v: number, side = 0): {rig: Rig; spent: number; off: number} => {
+const fallOff = (t: number, tTrip: number, frozen: Rig, v0: number, side = 0): {rig: Rig; spent: number; off: number} => {
   const s = t - tTrip;
+  const v = Math.min(v0, 3.4);
   const vl = v / K3;
   if (s < FALL) {
     const r = trip(frozen, s / FALL);
@@ -111,7 +112,7 @@ const fallOff = (t: number, tTrip: number, frozen: Rig, v: number, side = 0): {r
     tilt = 0.25 * (u / FLY);
   } else {
     const u = sd - s1 - FLY;
-    const fr = 3.2;
+    const fr = 4.5;
     dz = -vl * (s1 + FLY) - (vl * (1 - Math.exp(-fr * u))) / fr;
     dy = -DROP + 0.035 * Math.max(0, Math.sin(u * 14)) * Math.exp(-u * 7);
     tilt = 0.25 * Math.exp(-u * 9);
