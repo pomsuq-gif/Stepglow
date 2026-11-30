@@ -90,7 +90,7 @@ const fallOff = (t: number, tTrip: number, frozen: Rig, v0: number, side = 0): {
   const v = Math.min(v0, 3.4);
   const vl = v / K3;
   // the belt starts carrying him once he is down on it; one continuous offset for the whole fall
-  const t0 = FALL * 0.55;
+  const t0 = 0;
   const carry = (u: number) => -vl * Math.max(0, u - t0);
   if (s < FALL) return {rig: shift(trip(frozen, s / FALL), [0, 0, carry(s)]), spent: 0, off: 0};
   const flat0 = prone({z: frozen.pel[2] + 0.38, x: frozen.pel[0]});
@@ -162,6 +162,32 @@ const hbTrack = lazy(() => makeTrack((t) => (t < K.run ? {cycle: 1, v: 0} : {cyc
 export const PHONE_REST: V3 = [0.95, 0.012, 1.55];
 const RELEASE = K.drop + 0.16;
 
+/** the throw (right hand) and the fist on MAX, between the drop and the first stride */
+const hbAction = (t: number): Rig => {
+  const base = standR({lean: 6, slump: 0});
+  const sh = shcOf(base);
+  const wind: V3 = add(sh, [0.28, 0.12, -0.18]);
+  const rel: V3 = add(sh, [0.42, 0.18, 0.42]);
+  const fol: V3 = add(sh, [0.25, -0.2, 0.38]);
+  const press: V3 = add(toLocal(BTN_MAX), [0, 0.06, 0]);
+  const lean = standR({lean: 16, z: 0.06});
+  const s = t - K.drop;
+  let r: Rig;
+  if (t < K.max) {
+    const k1 = clamp(s / 0.1);
+    const k2 = clamp((s - 0.1) / 0.08);
+    const p = k2 > 0 ? add(mul(rel, k2), mul(wind, 1 - k2)) : add(mul(wind, k1), mul(add(sh, [0.05, -0.2, 0.26]), 1 - k1));
+    r = withHand(base, 1, k2 >= 1 ? add(mul(fol, clamp((s - 0.18) / 0.06)), mul(rel, 1 - clamp((s - 0.18) / 0.06))) : p, [1, 0.2, -0.5]);
+    r = withHand(r, 0, add(sh, [-0.22, -0.42, 0.05]), [-1, -0.3, -0.4]);
+  } else {
+    const k = easeOut(clamp((t - K.max) / 0.07));
+    r = mixRig(base, lean, k);
+    r = withHand(r, 1, add(mul(press, k), mul(fol, 1 - k)), [1, 0.6, -0.3]);
+    r = withHand(r, 0, add(shcOf(r), [-0.22, -0.4, 0.08]), [-1, -0.3, -0.4]);
+  }
+  return r;
+};
+
 const heartbroken = (t: number): St => {
   const tr = hbTrack();
   const belt = at(tr.belt, t);
@@ -180,38 +206,15 @@ const heartbroken = (t: number): St => {
     const hp = mul(add(rig.hand[0], rig.hand[1]), 0.5);
     phone = {p: add(hp, [0, 0.02, 0.01]), lit: 1};
   } else if (t < K.run) {
-    // throw (right hand), then fist down on MAX
-    const base = standR({lean: 6, slump: 0});
-    const sh = shcOf(base);
-    const wind: V3 = add(sh, [0.28, 0.12, -0.18]);
-    const rel: V3 = add(sh, [0.42, 0.18, 0.42]);
-    const fol: V3 = add(sh, [0.25, -0.2, 0.38]);
-    const max = toLocal(BTN_MAX);
-    const press: V3 = add(max, [0, 0.06, 0]);
-    const lean = standR({lean: 16, z: 0.06});
-    let r = base;
-    const s = t - K.drop;
-    if (t < K.max) {
-      const k1 = clamp(s / 0.1);
-      const k2 = clamp((s - 0.1) / 0.08);
-      const p = k2 > 0 ? add(mul(rel, k2), mul(wind, 1 - k2)) : add(mul(wind, k1), mul(add(sh, [0.05, -0.2, 0.26]), 1 - k1));
-      r = withHand(base, 1, k2 >= 1 ? add(mul(fol, clamp((s - 0.18) / 0.06)), mul(rel, 1 - clamp((s - 0.18) / 0.06))) : p, [1, 0.2, -0.5]);
-      r = withHand(r, 0, add(sh, [-0.22, -0.42, 0.05]), [-1, -0.3, -0.4]);
-    } else {
-      const k = easeOut(clamp((t - K.max) / 0.07));
-      r = mixRig(base, lean, k);
-      r = withHand(r, 1, k < 1 ? add(mul(press, k), mul(add(shcOf(r), [0.22, 0.25, 0.3]), 1 - k)) : press, [1, 0.6, -0.3]);
-      r = withHand(r, 0, add(shcOf(r), [-0.22, -0.4, 0.08]), [-1, -0.3, -0.4]);
-    }
-    rig = r;
+    rig = hbAction(t);
   } else {
     // shift the phase so footfalls (phase 0 / 0.5) sit on the grid once he is up to speed
     const ref = at(tr.ph, K.wave);
     const ph = at(tr.ph, t) - (ref - Math.floor(ref * 2) / 2);
     rig = run(ph, hbGait(t));
     // the first strides come out of the press
-    const k = easeOut(seg(t, K.run, K.run + 0.3));
-    if (k < 1) rig = mixRig(standR({lean: 16, z: 0.06}), rig, k);
+    const k = easeInOut(seg(t, K.run, K.run + 0.32));
+    if (k < 1) rig = mixRig(hbAction(K.run - 1e-3), rig, k);
   }
   // the phone: in the hands, then flying, then smashed on the floor
   if (t >= K.drop && t < RELEASE) {
@@ -231,7 +234,7 @@ const heartbroken = (t: number): St => {
   const flick = crack > 0 && t < K.drop ? 0.55 + 0.45 * Math.abs(Math.sin(t * 23) * Math.sin(t * 7.3)) : 1;
   const energy = t < K.crack ? 0.75 : t < K.drop ? (0.9 * hitDecay(t, K.crack, 5) + 0.28) * flick : 1.5 + 0.15 * Math.sin(t * 17);
   const core = t < K.drop ? CORE[0] : HOT;
-  const fire = t < K.drop ? 0 : Math.min(1.25, 3 * (t - K.drop)) * (1 - 0.25 * ss(t, K.drop + 0.4, K.drop + 1)) + 0.08 * Math.sin(t * 13);
+  const fire = t < K.drop ? 0 : Math.min(1.25, 3 * (t - K.drop)) * (1 - 0.25 * ss(t, K.drop + 0.4, K.drop + 1)) + 0.08 * Math.sin(t * 13) + 0.9 * hitDecay(t, K.drop + 0.05, 2.5) + 0.5 * hitDecay(t, K.wave, 3);
   // the board
   let board = '0.0';
   let boardHot = 0;
@@ -240,7 +243,7 @@ const heartbroken = (t: number): St => {
     boardHot = 1;
   } else if (t >= K.run + 0.4) {
     const n = lerp(18, 99, Math.pow(seg(t, K.run + 0.4, K.err), 1.6));
-    board = t >= K.err ? (blink(t, 3) ? 'ERR' : '') : display(n);
+    board = t >= K.err ? (t < K.err + 0.9 || blink(t, 3) ? 'ERR' : '') : display(n);
     boardHot = clamp(seg(t, K.run, K.err));
   }
   return {rig, root, core, energy, crack, fire, spent: 0, belt, board, boardHot, on: t < K.next, phone};
@@ -258,6 +261,19 @@ const discTrack = lazy(() => makeTrack((t) => ({cycle: discCycle(t), v: t >= K.d
 /** where Discipline stands after stepping off: in the gap toward Heartbroken (world) */
 export const DISC_SPOT: V3 = [TX(1) + 0.68, 0, 0.35];
 
+/** Discipline on the belt: his steady stride, a glance at the fire next door, the watch */
+const discRun = (t: number): Rig => {
+  let rig = run(at(discTrack().ph, t), discGait(t));
+  const look = t < K.next ? ss(t, K.drop + 0.3, K.drop + 0.8) * (1 - ss(t, K.drop + 2.2, K.drop + 2.8)) : 0;
+  rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0.05 * look, 0, -0.01 * look])};
+  const w = t < K.next ? ss(t, K.watch, K.watch + 0.2) * (1 - ss(t, K.watch + 0.75, K.watch + 1.0)) : 0;
+  if (w > 0) {
+    rig = withHand(rig, 0, add(shcOf(rig), [0.06, -0.1, 0.27]), [-1, -0.2, 0.1], w);
+    rig = {...rig, head: add(rig.head ?? [0, 0, 0], [-0.015 * w, -0.035 * w, 0.03 * w])};
+  }
+  return rig;
+};
+
 const discipline = (t: number): St => {
   const tr = discTrack();
   const ph = at(tr.ph, t);
@@ -266,22 +282,14 @@ const discipline = (t: number): St => {
   let rig: Rig;
   let towel = false;
   if (t < K.discOff || t >= K.next) {
-    rig = run(ph, discGait(t));
-    // a glance at the fire next door
-    const look = t < K.next ? ss(t, K.drop + 0.3, K.drop + 0.8) * (1 - ss(t, K.drop + 2.2, K.drop + 2.8)) : 0;
-    rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0.05 * look, 0, -0.01 * look])};
-    // the watch: left wrist up in front of the chest
-    const w = t < K.next ? ss(t, K.watch, K.watch + 0.2) * (1 - ss(t, K.watch + 0.75, K.watch + 1.0)) : 0;
-    if (w > 0) {
-      rig = withHand(rig, 0, add(shcOf(rig), [0.06, -0.1, 0.27]), [-1, -0.2, 0.1], w);
-      rig = {...rig, head: add(rig.head ?? [0, 0, 0], [-0.015 * w, -0.035 * w, 0.03 * w])};
-    }
+    rig = discRun(t);
   } else {
     // off the treadmill: a step down to the side, towel off the rail and onto the shoulder, a nod, then he stands
     const s = t - K.discOff;
-    const hop = easeInOut(clamp(s / 0.45));
+    const hopK = clamp(s / 0.5);
+    const hop = easeInOut(hopK);
     const spot: V3 = [DISC_SPOT[0] - TX(1), 0, DISC_SPOT[2]];
-    root = [TX(1) + spot[0] * hop, DECK * (1 - hop) + 0.06 * Math.sin(Math.PI * hop), spot[2] * hop];
+    root = [TX(1) + spot[0] * hop, DECK * (1 - ss(hopK, 0.55, 1)) + 0.1 * Math.sin(Math.PI * hopK), spot[2] * hop];
     const st = standR({lean: 3});
     const faceHB = turn(st, -0.9 * easeInOut(clamp((s - 0.3) / 0.5)));
     rig = faceHB;
@@ -293,6 +301,9 @@ const discipline = (t: number): St => {
     rig = {...rig, head: add(rig.head ?? [0, 0, 0], [0, -0.05 * nod, 0.05 * nod])};
     // hand on the towel end
     rig = withHand(rig, 1, add(shcOf(rig), [0.12, -0.12, 0.12]), [1, -0.6, 0], clamp((s - 0.55) / 0.3));
+    // out of his last stride
+    const lastRun = discRun(K.discOff);
+    rig = mixRig(lastRun, rig, easeInOut(clamp(s / 0.3)));
   }
   let board = '10.0';
   if (t >= K.watch && t < K.next) board = display(lerp(10, 0, discSlow(t)));

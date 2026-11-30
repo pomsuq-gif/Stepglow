@@ -111,7 +111,7 @@ export const BodyFire: React.FC<{t: number; j: J3; root: V3; k: number; amt: num
       )}
       <Flame p={add(head, [0, 0.02, 0])} w={0.34} h={0.32 * amt} t={t * 1.2} seed={77} a={clamp(amt) * 0.35} tilt={tilt} />
       {/* embers flying off backwards */}
-      {Array.from({length: 22}, (_, i) => {
+      {Array.from({length: 16}, (_, i) => {
         const life = 0.7 + 0.5 * rnd(i + 3);
         const ph = fract(t / life + rnd(i));
         const s0 = segs[i % segs.length][0];
@@ -129,7 +129,7 @@ export const BeltSparks: React.FC<{t: number; p: V3; amt: number; seed?: number}
   if (amt < 0.02) return null;
   return (
     <>
-      {Array.from({length: 26}, (_, i) => {
+      {Array.from({length: 18}, (_, i) => {
         const life = 0.35 + 0.3 * rnd(seed + i);
         const ph = fract(t / life + rnd(seed + i * 3));
         const vx = (rnd(seed + i * 5) - 0.5) * 1.6;

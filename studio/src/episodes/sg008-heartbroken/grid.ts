@@ -29,7 +29,7 @@ export const K = {
   up12: B(-20), // 2.18: beep, speed up
   motTrip: B(-17.5), // 3.48: Motivation goes down on the belt; he hits the floor on beat(−16) = 4.25
   cutTal: B(-15), // 4.77: Talent, scrolling while he runs
-  talStep: B(-11.5), // 6.59: onto the side rails; off on beat(−10) = 7.37
+  talStep: B(-12.5), // 6.07: onto the side rails; off and walking away by beat(−10) = 7.37
   cutEgo: B(-9.5), // 7.63: Ego and his ring light
   egoPlus: [B(-9), B(-8.5), B(-8)] as number[], // + + + for the camera
   egoTrip: B(-5.5), // 9.71: down on the belt; he hits the floor on beat(−4) = 10.49

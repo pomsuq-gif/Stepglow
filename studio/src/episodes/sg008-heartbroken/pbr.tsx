@@ -52,8 +52,8 @@ export const std = (color: string, rough = 0.6, metal = 0, extra: THREE.MeshStan
 /** an unlit glowing colour (screens, LEDs): pushed over 1 so the bloom picks it up */
 export const glowM = (color: string, k = 2) => P(`g${color}${k}`, () => new THREE.MeshBasicMaterial({color: new THREE.Color(color).multiplyScalar(k), toneMapped: false}));
 
-export const CYL = new THREE.CylinderGeometry(1, 1, 1, 24, 1);
-export const SPH = new THREE.SphereGeometry(1, 36, 24);
+export const CYL = new THREE.CylinderGeometry(1, 1, 1, 16, 1);
+export const SPH = new THREE.SphereGeometry(1, 30, 20);
 export const BOX = new THREE.BoxGeometry(1, 1, 1);
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -146,7 +146,7 @@ const cap = (len: number, r0: number, r1: number) => {
   const k = `${len.toFixed(3)}|${r0}|${r1}`;
   let g = capCache.get(k);
   if (!g) {
-    g = capsuleGeo(len, r0, r1, 22);
+    g = capsuleGeo(len, r0, r1, 16);
     capCache.set(k, g);
   }
   return g;

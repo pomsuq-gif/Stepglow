@@ -27,7 +27,7 @@ export const SHOTS: Shot[] = [
   // the row, Heartbroken nearest with his phone; the others already running
   {from: 0, to: K.up12, a: c({cx: -2.2, cy: 1.0, cz: 0.2, viewH: 5.0, yaw: 68, pitch: 15, fov: 30}), b: c({cx: -2.0, cy: 1.05, cz: 0.2, viewH: 4.7, yaw: 66, pitch: 14, fov: 30})},
   // Motivation, from his open side: the fall off the back reads side-on
-  {from: K.up12, to: K.cutTal, a: c({cx: TX(4) - 0.1, cy: 1.0, cz: -0.6, viewH: 3.4, yaw: -62, pitch: 8, fov: 34}), b: c({cx: TX(4), cy: 0.85, cz: -1.2, viewH: 4.0, yaw: -70, pitch: 10, fov: 34})},
+  {from: K.up12, to: K.cutTal, a: c({cx: TX(4) - 0.05, cy: 1.05, cz: -0.15, viewH: 3.5, yaw: -66, pitch: 9, fov: 34}), b: c({cx: TX(4) + 0.05, cy: 0.75, cz: -1.7, viewH: 4.3, yaw: -72, pitch: 13, fov: 34})},
   // Talent from the front-left, scrolling; hops off and wanders to the back
   {from: K.cutTal, to: K.cutEgo, a: c({cx: TX(3) + 0.1, cy: 1.2, cz: 0.1, viewH: 2.9, yaw: -24, pitch: 7, fov: 32}), b: c({cx: TX(3) + 0.35, cy: 1.05, cz: -0.4, viewH: 3.5, yaw: -18, pitch: 9, fov: 32})},
   // Ego and his ring light: performs, taps, flexes — then the belt wins
@@ -39,7 +39,7 @@ export const SHOTS: Shot[] = [
   // the two who are left, side by side, dolly across
   {from: K.run + 0.75, to: K.err, a: c({cx: -0.65, cy: 1.15, cz: 0.1, viewH: 4.0, yaw: 34, pitch: 8, fov: 36}), b: c({cx: -0.6, cy: 1.15, cz: 0.1, viewH: 3.7, yaw: 26, pitch: 8, fov: 36})},
   // ERR on the board, sparks off the back
-  {from: K.err, to: K.err + 0.7, a: c({cx: 0.02, cy: 1.18, cz: 0.6, viewH: 1.05, yaw: 12, pitch: 5, fov: 28}), b: c({cx: 0.02, cy: 1.2, cz: 0.6, viewH: 0.9, yaw: 8, pitch: 5, fov: 28})},
+  {from: K.err, to: K.err + 0.7, a: c({cx: 0.0, cy: 1.2, cz: 0.72, viewH: 1.25, yaw: 6, pitch: 2, fov: 30}), b: c({cx: 0.0, cy: 1.18, cz: 0.72, viewH: 1.05, yaw: 3, pitch: 1, fov: 30})},
   // Discipline checks his watch, steps off, nods; Heartbroken burns on
   {from: K.err + 0.7, to: K.never, a: c({cx: -0.7, cy: 1.1, cz: 0.3, viewH: 3.4, yaw: 20, pitch: 5, fov: 36}), b: c({cx: -0.55, cy: 1.15, cz: 0.3, viewH: 3.2, yaw: 12, pitch: 5, fov: 36})},
   // the wide one under the line: the fallen, the quitter, Discipline with his towel, the fire

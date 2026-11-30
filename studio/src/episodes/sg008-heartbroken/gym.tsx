@@ -31,10 +31,10 @@ const R = (i: number) => rnd(i * 1.37 + 0.11);
 const cityDraw = (dawn: boolean) => (g: CanvasRenderingContext2D, w: number, h: number) => {
   const sky = g.createLinearGradient(0, 0, 0, h);
   if (dawn) {
-    sky.addColorStop(0, '#24406e');
-    sky.addColorStop(0.45, '#6a86b4');
-    sky.addColorStop(0.72, '#f2b48a');
-    sky.addColorStop(1, '#ffd8a8');
+    sky.addColorStop(0, '#6f98d0');
+    sky.addColorStop(0.4, '#a9c6ea');
+    sky.addColorStop(0.62, '#ffd6ae');
+    sky.addColorStop(1, '#ffe8c8');
   } else {
     sky.addColorStop(0, '#03050d');
     sky.addColorStop(0.5, '#0b1230');
@@ -219,9 +219,13 @@ const Treadmill: React.FC<{x: number; belt: number; board: string; color: string
   const dispCol = hot > 0.5 ? '#ff3a4a' : color;
   const disp = useMemo(() => new THREE.MeshBasicMaterial({toneMapped: false}), []);
   useEffect(() => () => disp.dispose(), [disp]);
-  disp.map = displayTex(board, dispCol);
+  const dm = displayTex(board, dispCol);
+  if (disp.map !== dm) {
+    const first = !disp.map;
+    disp.map = dm;
+    if (first) disp.needsUpdate = true;
+  }
   disp.color.setScalar(1.6 + 0.6 * hot);
-  disp.needsUpdate = true;
   const ry = -0.5; // console tilt (front face looks up and forward)
   return (
     <group position={[x, 0, 0]}>
@@ -291,10 +295,10 @@ const Room: React.FC<{morning: number}> = ({morning}) => {
         <planeGeometry args={[30, 18]} />
       </mesh>
       {/* the city through the glass, far behind for parallax */}
-      <mesh position={[-2, 3.4, -16]} material={night}>
+      <mesh position={[-2, 0.9, -16]} material={night}>
         <planeGeometry args={[40, 20]} />
       </mesh>
-      <mesh position={[-2, 3.4, -15.9]} material={dawn} visible={morning > 0.01}>
+      <mesh position={[-2, 0.9, -15.9]} material={dawn} visible={morning > 0.01}>
         <planeGeometry args={[40, 20]} />
       </mesh>
       {/* window wall: sill, head, mullions */}
@@ -373,9 +377,13 @@ const RingLight: React.FC<{t: number; knocked: number}> = ({t, knocked}) => {
 const Phone: React.FC<{p: V3; rot?: V3; kind: 'msg' | 'ping' | 'feed'; lit: number; cracked?: boolean}> = ({p, rot = [-0.9, 0, 0], kind, lit, cracked}) => {
   const scr = useMemo(() => new THREE.MeshBasicMaterial({toneMapped: false}), []);
   useEffect(() => () => scr.dispose(), [scr]);
-  scr.map = phoneScreen(kind);
+  const sm = phoneScreen(kind);
+  if (scr.map !== sm) {
+    const first = !scr.map;
+    scr.map = sm;
+    if (first) scr.needsUpdate = true;
+  }
   scr.color.setScalar(0.15 + 1.6 * lit);
-  scr.needsUpdate = true;
   return (
     <group position={p} rotation={rot}>
       <mesh material={std('#0b0c10', 0.3, 0.5)} castShadow>
@@ -460,7 +468,7 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
       <Room morning={morning} />
       <Lights morning={morning} t={t} />
       {st.map((s, i) => (
-        <Treadmill key={i} x={TX(i)} belt={s.belt} board={s.board} color={CORE[i]} hot={s.boardHot} burnt={i === 0 && morning ? 1 : 0} />
+        <Treadmill key={i} x={TX(i)} belt={s.belt} board={i === 0 && morning ? '' : s.board} color={i === 0 && morning ? '#333333' : CORE[i]} hot={i === 0 && morning ? 0 : s.boardHot} burnt={i === 0 && morning ? 1 : 0} />
       ))}
       {morning ? null : <RingLight t={t} knocked={0} />}
       {st.map((s, i) => {
@@ -482,6 +490,9 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
       {/* Heartbroken's treadmill: sparks off the back while he burns, smoke after */}
       <BeltSparks t={t} p={[TX(0), DECK + 0.05, -0.85]} amt={t > K.run + 0.5 && t < K.next ? 0.6 + 0.6 * ss(t, K.wave, K.wave + 0.3) : 0} />
       <Smoke t={t} p={[TX(0), 0.4, 0.95]} amt={t > K.err && t < K.next ? 0.8 : morning ? 0.35 : 0} />
+      {/* the drop: a shock ring across the floor from Heartbroken's treadmill (and a smaller one on the second wave) */}
+      <ShockRing t={t} at={K.drop} p={[TX(0), 0.012, 0]} r={4.5} />
+      <ShockRing t={t} at={K.wave} p={[TX(0), 0.012, 0]} r={3} />
       {/* landings */}
       <Dust t={t} at={K.motTrip + 0.85} p={[TX(4), 0, -1.6]} />
       <Dust t={t} at={K.egoTrip + 0.85} p={[TX(2), 0, -1.7]} />
@@ -489,12 +500,25 @@ export const Gym: React.FC<{t: number; st: St[]}> = ({t, st}) => {
       {t >= K.drop + 0.6 ? <Phone p={[TX(0) + PHONE_REST[0], PHONE_REST[1], PHONE_REST[2]]} rot={[-Math.PI / 2, 0, 0.6]} kind={morning ? 'ping' : 'msg'} lit={morning ? ss(t, K.ping, K.ping + 0.15) : 0.08} cracked /> : null}
       {morning && t >= K.ping ? <Spark p={[TX(0) + PHONE_REST[0], 0.05, PHONE_REST[2]]} w={0.6} color="#b8ccff" a={0.5 * ss(t, K.ping, K.ping + 0.2)} /> : null}
       {/* dust in the light */}
-      {Array.from({length: 50}, (_, i) => {
+      {Array.from({length: 24}, (_, i) => {
         const y = 0.4 + ((R(i + 2) + t * 0.025) % 1) * 3.2;
         return <Spark key={`d${i}`} p={[0.6 - R(i + 3) * 6.5, y, -1.5 + R(i + 4) * 3]} w={0.012} color="#fff2e0" a={0.5} />;
       })}
       {void DISC_SPOT}
     </>
+  );
+};
+
+const ringMat = new THREE.MeshBasicMaterial({color: new THREE.Color('#ff3a7a').multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
+const ShockRing: React.FC<{t: number; at: number; p: V3; r: number}> = ({t, at, p, r}) => {
+  const k = (t - at) / 0.7;
+  if (k < 0 || k > 1) return null;
+  const e = 1 - Math.pow(1 - k, 3);
+  ringMat.opacity = (1 - k) * 0.9;
+  return (
+    <mesh position={p} rotation={[-Math.PI / 2, 0, 0]} scale={[0.3 + r * e, 0.3 + r * e, 1]} material={ringMat} renderOrder={6}>
+      <ringGeometry args={[0.9, 1, 64]} />
+    </mesh>
   );
 };
 

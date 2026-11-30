@@ -44,10 +44,12 @@ const pop = (t: number, a: number, b: number) => {
 };
 
 const Title: React.FC<{t: number}> = ({t}) => {
-  const {s, o} = pop(t, 0.0, K.up12 - 0.05);
+  // on screen from the very first frame (the frame the feed shows), out before the first cut
+  const o = 1 - ss(t, K.up12 - 0.2, K.up12 - 0.02);
   if (o <= 0) return null;
+  const s = 1 + 0.06 * hit(t, K.crack, 8);
   return (
-    <div style={{position: 'absolute', left: 0, right: 0, top: 210, transform: `scale(${t < 0.05 ? 1 : s})`, opacity: t < 0.05 ? 1 : o, transformOrigin: '50% 50%'}}>
+    <div style={{position: 'absolute', left: 0, right: 0, top: 210, transform: `scale(${s})`, opacity: o, transformOrigin: '50% 50%'}}>
       <div style={cap(104)}>WHO RUNS</div>
       <div style={cap(118, '#ff5a9a')}>THE LONGEST?</div>
     </div>
@@ -57,7 +59,7 @@ const Title: React.FC<{t: number}> = ({t}) => {
 /** names over the heads in the opening; then the one each shot is about, with OUT when he is done */
 const Names: React.FC<{t: number; c: Cam; st: St[]}> = ({t, c, st}) => {
   const shot = shotAt(t);
-  const outAt = [Infinity, Infinity, K.egoTrip + 0.75, K.talStep + 0.8, K.motTrip + 0.75];
+  const outAt = [Infinity, Infinity, K.egoTrip + 0.75, K.talStep + 1.0, K.motTrip + 0.75];
   const featured: Record<number, number> = {1: 4, 2: 3, 3: 2, 4: 0};
   const show = (i: number) => (shot === 0 ? t > K.names : featured[shot] === i);
   return (
@@ -89,8 +91,11 @@ const Bubble: React.FC<{t: number; c: Cam; st: St[]}> = ({t, c, st}) => {
   const a = t < K.up12 ? K.crack - 0.25 : K.cutHB;
   const k = easeOut(clamp((t - a) / 0.25));
   const big = t > K.cutHB;
+  // small bubble: right of the phone, or left of it when that would run off the frame
+  const leftSide = x + 30 + 300 > 1050;
+  const bx = big ? 540 : leftSide ? Math.max(40, x - 30) : x + 30;
   return (
-    <div style={{position: 'absolute', left: big ? 540 : x + 30, top: big ? 1180 : y - 40, transform: `translate(${big ? '-50%' : '0'}, -100%) scale(${0.6 + 0.4 * back(k, 2)})`, transformOrigin: '0 100%', opacity: k}}>
+    <div style={{position: 'absolute', left: bx, top: big ? 1180 : y - 40, transform: `translate(${big ? '-50%' : leftSide ? '-100%' : '0'}, -100%) scale(${0.6 + 0.4 * back(k, 2)})`, transformOrigin: leftSide ? '100% 100%' : '0 100%', opacity: k}}>
       <div style={{background: '#3b3f4b', color: '#fff', fontFamily: 'Inter', fontWeight: 600, fontSize: big ? 56 : 44, padding: big ? '22px 38px' : '16px 28px', borderRadius: 40, boxShadow: '0 10px 40px rgba(0,0,0,0.6)'}}>It&apos;s over.</div>
       <div style={{fontFamily: 'Inter', fontWeight: 600, fontSize: big ? 24 : 20, color: 'rgba(255,255,255,0.6)', marginTop: 8, textAlign: 'right'}}>Read 11:47 PM</div>
     </div>
@@ -162,7 +167,7 @@ export const SG008Full: React.FC<{withAudio?: boolean; camOverride?: Partial<Cam
   const st = castAt(t);
   const morning = t >= K.next;
   // flashes: the crack (pink), the drop (white-pink), the second wave; a heartbeat pulse in the stutters
-  const flash = 0.35 * hit(t, K.crack, 10) + 0.85 * hit(t, K.drop, 6) + 0.3 * hit(t, K.wave, 8) + 0.6 * hit(t, K.next, 9);
+  const flash = 0.35 * hit(t, K.crack, 10) + 0.5 * hit(t, K.drop, 11) + 0.3 * hit(t, K.wave, 8) + 0.3 * hit(t, K.next, 14);
   const beatPulse = t > K.hbLook && t < K.drop ? STUTTERS.reduce((m, s) => Math.max(m, hit(t, s, 14)), 0) : 0;
   const red = t > K.drop && t < K.next ? 0.18 + 0.08 * Math.sin(t * 9) : 0.25 * beatPulse;
   return (
