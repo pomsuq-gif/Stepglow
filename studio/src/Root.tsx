@@ -7,6 +7,7 @@ import {SG004Full, SG004_FPS, SG004_FRAMES} from './episodes/sg004-hurt-ego/Full
 import {SG005Full, SG005_FPS, SG005_FRAMES} from './episodes/sg005-top/Full';
 import {SG006Full, SG006_FPS, SG006_FRAMES} from './episodes/sg006-quit/Full';
 import {SG007Full, SG007_FPS, SG007_FRAMES, SG007_SECONDS} from './episodes/sg007-ego/Full';
+import {SG008Full, SG008_FPS, SG008_FRAMES, SG008_SECONDS} from './episodes/sg008-heartbroken/Full';
 import {SGAvatarD, SGAvatarE, SGAvatarF, SGAvatarG} from './channels/stepglow/Avatars';
 import {SGAvatarA, SGAvatarB, SGAvatarC, SGBannerA, SGBannerB, SGBannerC, SGWatermark} from './channels/stepglow/Brand';
 
@@ -32,6 +33,8 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="SG006-Full" component={SG006Full} durationInFrames={SG006_FRAMES} fps={SG006_FPS} width={1080} height={1920} defaultProps={{withAudio: true}} />
       <Composition id="SG007-Full" component={SG007Full} durationInFrames={SG007_FRAMES} fps={SG007_FPS} width={1080} height={1920} defaultProps={{withAudio: true}} />
       <Composition id="SG007-Draft30" component={SG007Full} durationInFrames={Math.round(SG007_SECONDS * 30)} fps={30} width={1080} height={1920} defaultProps={{withAudio: true}} />
+      <Composition id="SG008-Full" component={SG008Full} durationInFrames={SG008_FRAMES} fps={SG008_FPS} width={1080} height={1920} defaultProps={{withAudio: true}} />
+      <Composition id="SG008-Draft30" component={SG008Full} durationInFrames={Math.round(SG008_SECONDS * 30)} fps={30} width={1080} height={1920} defaultProps={{withAudio: true}} />
     </>
   );
 };
